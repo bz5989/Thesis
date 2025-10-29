@@ -1,0 +1,61 @@
+from scipy.stats import entropy
+from model import model
+from environment import environment
+import math
+import numpy as np
+
+# agent parameters:
+# agent.arms, agent.agent_type (should be 'adaBLASTS')
+# agent.Beta (2 x agent.arms)
+# agent.num_iterations, agent.max_diff, agent.samples (various BLASTS parameters)
+# agent.beta current beta value
+# agent.beta_func (this)
+# agent.time_step
+# agent.information
+
+def beta_sqrt_t(agent, orig_beta=1):
+    return math.sqrt(agent.time_step) * orig_beta
+
+def beta_linear_t(agent, orig_beta=100):
+    return agent.time_step * orig_beta
+
+def beta_sq_t(agent, orig_beta=1000):
+    return agent.time_step ** 2 * orig_beta
+
+def beta_log_t(agent, orig_beta=1000):
+    return math.log(agent.time_step) * orig_beta
+
+def beta_information(agent):
+    infin = 1e9
+    q_end = agent.BLA(infin) # shape = (agent.samples, agent.arms)
+    q_ave = np.average(q_end, axis=0)
+    # print(np.shape(q_ave))
+    curr = entropy(q_end)
+    if agent.time_step == 1:
+        agent.total = curr
+    return agent.total / curr - 1
+
+def beta_unknown_tot(agent):
+    prior = agent.beta
+    # estimate BA gain, then binary search
+    return 0
+
+arms = 2
+num_steps = 100
+num_runs = 500
+# epsilons = [0, 0.1, 0.5, 0.9, 1]
+# beta_counts = 3
+# betas = np.logspace(-2,4, beta_counts)
+betas = [1, 100, 1000]
+beta_func_params = [
+    ("1_sq", beta_sq_t),
+    # ("100_linear", beta_linear_t),
+    # ("1000_sqrt", beta_sqrt_t),
+    # ("info", beta_information)
+]
+
+new_model = model(arms, num_steps, num_runs, gittins=False, given=True, BLASTS=True, betas=betas, adaBLASTS=True, beta_func_params=beta_func_params, log2=True, cum=False, ratio=False)
+
+new_model.run_all()
+
+new_model.plot_all()
