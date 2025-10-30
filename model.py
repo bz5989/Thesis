@@ -1,6 +1,6 @@
 import ujson
 import numpy as np
-from agent import agent
+from agent import SimpleAgent, UCBAgent, TSAgent, GittinsAgent, BLASTSAgent, adaBLASTSAgent
 from environment import environment
 import matplotlib.pyplot as plt
 import math
@@ -97,17 +97,17 @@ class model:
         labels = []
         if simple:
             for epsilon in epsilons:
-                simple_agent = agent('simple', arms, epsilon=epsilon)
+                simple_agent = SimpleAgent(arms, epsilon=epsilon)
                 env = environment(simple_agent, num_steps, stress, delta)
                 instances.append(env)
                 labels.append("epsilon = {}".format(epsilon))
         if UCB:
-            UCB_agent = agent('UCB', arms)
+            UCB_agent = UCBAgent(arms)
             env = environment(UCB_agent, num_steps, stress, delta)
             instances.append(env)
             labels.append("UCB")
         if TS:
-            TS_agent = agent('TS', arms)
+            TS_agent = TSAgent( arms)
             env = environment(TS_agent, num_steps, stress, delta)
             instances.append(env)
             labels.append("TS")
@@ -119,7 +119,7 @@ class model:
             elif self.num_steps == 100:
                 horizon = 0.99
             gittins_indices = load_given(horizon)
-            gittins_agent = agent('gittins', arms, gittins_indices=gittins_indices)
+            gittins_agent = GittinsAgent(arms, gittins_indices=gittins_indices)
             env = environment(gittins_agent, num_steps, stress, delta)
             instances.append(env)
             self.where_gittins = len(labels)
@@ -127,21 +127,21 @@ class model:
         if gittins:
             gittins_indices = load_np_from_disk(self.num_steps)
             # gittins_indices = load_from_disk(self.num_steps)
-            gittins_agent = agent('gittins', arms, gittins_indices=gittins_indices)
+            gittins_agent = GittinsAgent(arms, gittins_indices=gittins_indices)
             env = environment(gittins_agent, num_steps, stress, delta)
             instances.append(env)
             self.where_gittins = len(labels)
             labels.append("gittins")
         if BLASTS:
             for beta in betas:
-                BLASTS_agent = agent('BLASTS', arms, beta=beta)
+                BLASTS_agent = BLASTSAgent(arms, beta=beta)
                 env = environment(BLASTS_agent, num_steps, stress, delta)
                 instances.append(env)
                 labels.append("beta = {}".format(beta))
         if adaBLASTS:
             for beta_func_param in beta_func_params:
                 label, beta_func = beta_func_param
-                adaBLASTS_agent = agent('adaBLASTS', arms, beta_func=beta_func)
+                adaBLASTS_agent = adaBLASTSAgent(arms, beta_func=beta_func)
                 env = environment(adaBLASTS_agent, num_steps, stress, delta)
                 instances.append(env)
                 labels.append("adaBLASTS = {}".format(label))

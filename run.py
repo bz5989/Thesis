@@ -1,6 +1,5 @@
 from scipy.stats import entropy
 from model import model
-from environment import environment
 import math
 import numpy as np
 
