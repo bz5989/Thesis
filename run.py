@@ -29,10 +29,10 @@ def beta_information(agent):
     q_end = agent.BLA(infin) # shape = (agent.samples, agent.arms)
     q_ave = np.average(q_end, axis=0)
     # print(np.shape(q_ave))
-    curr = entropy(q_end)
+    curr = entropy(q_ave)
     if agent.time_step == 1:
         agent.total = curr
-    return agent.total / curr - 1
+    return agent.total / (curr + 1e-8) - 1
 
 def beta_unknown_tot(agent):
     prior = agent.beta
@@ -47,13 +47,13 @@ num_runs = 500
 # betas = np.logspace(-2,4, beta_counts)
 betas = [1, 100, 1000]
 beta_func_params = [
-    ("1_sq", beta_sq_t),
+    # ("1_sq", beta_sq_t),
     # ("100_linear", beta_linear_t),
     # ("1000_sqrt", beta_sqrt_t),
-    # ("info", beta_information)
+    ("info", beta_information)
 ]
 
-new_model = model(arms, num_steps, num_runs, gittins=False, given=True, BLASTS=True, betas=betas, adaBLASTS=True, beta_func_params=beta_func_params, log2=True, cum=False, ratio=False)
+new_model = model(arms, num_steps, num_runs, gittins=False, given=True, BLASTS=False, betas=betas, adaBLASTS=True, beta_func_params=beta_func_params, log2=True, cum=False, ratio=False)
 
 new_model.run_all()
 
