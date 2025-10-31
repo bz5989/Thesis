@@ -46,6 +46,8 @@ class environment:
         self.regret[self.step] = self.q_star[self.optimum] - self.q_star[action]
         if action == self.optimum:
             self.optimal[self.step] = 1
+        if self.agent.agent_type == 'adaBLASTS':
+            self.beta_vals[self.step] = self.agent.beta
         self.step += 1
 
     def run(self):
@@ -60,6 +62,7 @@ class environment:
         self.rewards = np.zeros(self.num_steps)
         self.regret = np.zeros(self.num_steps)
         self.optimal = np.zeros(self.num_steps)
+        self.beta_vals = np.zeros(self.num_steps)
         self.step = 0
         if self.stress:
             good = 0.5 + self.delta
@@ -75,3 +78,6 @@ class environment:
     # get parameters for rewards, regret, and optimal selection rates
     def get_values(self):
         return (self.rewards, self.regret, self.optimal)
+    
+    def get_betas(self):
+        return self.beta_vals

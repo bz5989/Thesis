@@ -25,17 +25,26 @@ def beta_log_t(agent, orig_beta=1000):
     return math.log(agent.time_step) * orig_beta
 
 def beta_information(agent):
-    infin = 1e9
-    q_end = agent.BLA(infin) # shape = (agent.samples, agent.arms)
+    q_end = agent.BLA(agent.lam) # shape = (agent.samples, agent.arms)
+    q_ave = np.average(q_end, axis=0)
+    # print(np.shape(q_ave))
+    curr = entropy(q_ave)
+    if agent.time_step == 1:
+        agent.total = curr
+    ret = agent.total / (curr + 1e-8) - 1
+    return ret
+
+def beta_unknown_tot(agent):
+    prior = agent.lam
+    next = prior
+    q_end = agent.BLA(next) # shape = (agent.samples, agent.arms)
     q_ave = np.average(q_end, axis=0)
     # print(np.shape(q_ave))
     curr = entropy(q_ave)
     if agent.time_step == 1:
         agent.total = curr
     return agent.total / (curr + 1e-8) - 1
-
-def beta_unknown_tot(agent):
-    prior = agent.beta
+    
     # estimate BA gain, then binary search
     return 0
 
@@ -53,7 +62,9 @@ beta_func_params = [
     ("info", beta_information)
 ]
 
-new_model = model(arms, num_steps, num_runs, gittins=False, given=True, BLASTS=False, betas=betas, adaBLASTS=True, beta_func_params=beta_func_params, log2=True, cum=False, ratio=False)
+new_model = model(arms, num_steps, num_runs, gittins=False, given=True, 
+                  BLASTS=False, betas=betas, adaBLASTS=True, beta_func_params=beta_func_params, 
+                  log2=True, cum=False, ratio=False, plot_beta=True)
 
 new_model.run_all()
 

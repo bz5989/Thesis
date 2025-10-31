@@ -56,7 +56,7 @@ class model:
                  TS=False, gittins=False, given=False, 
                  BLASTS=False, adaBLASTS=False, 
                  betas=[], beta_func_params=[], 
-                 regular=True, log2=False, cum=True, ratio=False):
+                 regular=True, log2=False, cum=True, ratio=False, plot_beta=False):
         """
         Initializes an environment for a bandit agent
 
@@ -80,6 +80,7 @@ class model:
             log2 (Boolean): Turn on/off log_2 plot of regret
             cum (Boolean): Turn on/off plot of cumulative regret
             ratio (Boolean): Turn on/off plot of ratio of agents to gittins (requires gittins or given to be True)
+            plot_beta (Boolean): Turn on/off plot of beta values (only valid when adaBLASTS and one beta_func)
         """
         self.arms = arms
         self.num_steps = num_steps
@@ -93,6 +94,9 @@ class model:
         self.log2 = log2
         self.cum = cum
         self.ratio = ratio
+        self.plot_beta = plot_beta
+        if (len(beta_func_params) > 1) or adaBLASTS == False:
+            self.plot_beta = False
         instances = []
         labels = []
         if simple:
@@ -148,6 +152,8 @@ class model:
         self.all_rewards = np.zeros((len(instances), num_runs, num_steps))
         self.all_regrets = np.zeros((len(instances), num_runs, num_steps))
         self.all_optimals = np.zeros((len(instances), num_runs, num_steps))
+        if plot_beta:
+            self.all_betas = np.zeros((num_runs, num_steps))
         self.instances = instances
         self.labels = labels
 
@@ -159,6 +165,8 @@ class model:
                 instance.reset()
                 instance.run()
                 rewards, regret, optimal = instance.get_values()
+                if (instance.agent.agent_type == 'adaBLASTS' and self.plot_beta):
+                    self.all_betas[run] = instance.get_betas()
                 self.all_rewards[i][run] = rewards
                 # if self.labels[i] == 'gittins':
                 #     self.all_regrets[i][run] = regret
@@ -187,7 +195,8 @@ class model:
             count += 1
         if self.ratio and (self.gittins or self.given):
             count += 1
-
+        if self.plot_beta:
+            count += 1
         if count == 0:
             return
         fig, axs = plt.subplots(count, 1, figsize=(8, 10))
@@ -247,6 +256,14 @@ class model:
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Regret Ratio vs. Gittins")
             axs[g].legend(loc="best")
+
+        if self.plot_beta:
+            g += 1
+            axs[g].set_title(f"% Plot beta tracker for {self.arms} bandits")
+            axs[g].grid(True)
+            axs[g].plot(np.mean(self.all_betas, axis=0))
+            axs[g].set_xlabel("Steps")
+            axs[g].set_ylabel("Beta")
 
         # use a color map to distinguish between the lines in the plot
         plt.set_cmap('tab10')

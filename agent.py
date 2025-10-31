@@ -149,6 +149,7 @@ class adaBLASTSAgent(BLASTSAgent):
     def __init__(self, n, **extras):
         super().__init__(n)
         self.agent_type = 'adaBLASTS'
+        self.lam = 1e9
         self.beta_func = extras['beta_func']
         self.time_step = 1
         self.beta = self.beta_func(self)
