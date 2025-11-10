@@ -1,6 +1,75 @@
 import numpy as np
 import math
 
+import jax
+import time
+import jax.numpy as jnp
+
+def blahut_arimoto(distortion, beta, source=None, max_iters=1e4, tolerance=1e-5):
+    """
+    Blahut-Arimoto algorithm implementation in JAX.
+
+    Args:
+        distortion (jax.Array): The distortion matrix of shape (num_samples, num_actions).
+        beta (float): The rate-distortion trade-off parameter.
+        source (jax.Array, optional): The source distribution p(x). Defaults to uniform.
+        max_iters (int): Maximum number of iterations to prevent infinite loops.
+        tolerance (float): Tolerance for the change in distortion to determine convergence.
+
+    Returns:
+        jax.Array: The optimized conditional probability distribution q(y|x).
+    """
+    num_samples, num_actions = distortion.shape
+    if source is None:
+        source = jnp.ones((num_samples,)) / num_samples
+
+    exp_dist = jnp.exp2(-beta * distortion)
+    channel = jnp.ones_like(distortion) / num_actions
+    D, prev_D = jnp.inf, 0.0
+    iters = 0
+    init_val = (channel, D, prev_D, iters)
+
+    def body_fun(val):
+        channel, D, prev_D, iters = val
+        prev_D = D
+        print(source)
+        channel_marginal = jnp.matmul(source[jnp.newaxis, :], channel).squeeze()
+        channel = channel_marginal * exp_dist
+        channel /= jnp.sum(channel, axis=1, keepdims=True)
+        D = jnp.sum(source[:, jnp.newaxis] * channel * distortion)
+        iters += 1
+        return channel, D, prev_D, iters
+
+    def cond_fun(val):
+        channel, D, prev_D, iters = val
+        return (jnp.abs(D - prev_D) > tolerance) & (iters < max_iters)
+    final_channel, D_final, _, _ = jax.lax.while_loop(cond_fun, body_fun, init_val)
+    return final_channel
+
+# 3. Vectorize the computation using jax.vmap
+# vmap tells JAX to run the function for each beta in the `betas` array.
+# in_axes=(None, 0, None) maps the arguments:
+#  - distortion -> None (use the same matrix for all calls)
+#  - beta -> 0 (iterate over the first axis of the betas array)
+#  - source -> None (use the same source for all calls)
+vectorized_blahut_arimoto = jax.jit(jax.vmap(blahut_arimoto, in_axes=(0, None, None)))
+
+
+# 1. Define the test instance
+p_source = 0.25 # Probability of source emitting a '0'
+source = jnp.array([[p_source, 1 - p_source], [p_source, 1 - p_source]]) # equivalent to samples
+distortion = jnp.array([[[0., 1.],   # d(0,0), d(0,1)
+                        [1., 0.]]])  # d(1,0), d(1,1)
+
+print("Running vectorized Blahut-Arimoto for all beta values...")
+# This runs the algorithm for all 100 betas in a single, highly optimized call
+start = time.time()
+optimal_channels = vectorized_blahut_arimoto(distortion, 10, source)
+print(optimal_channels)
+# optimal_channels = vectorized_blahut_arimoto(distortion, jnp.array([1, 2, 3]), source)
+# print(optimal_channels)
+print("Done in {} seconds".format(time.time() - start))
+
 class Agent:
     def __init__(self, n):
         self.arms = n
@@ -65,8 +134,10 @@ class TSAgent(Agent):
         super().__init__(n)
         self.agent_type = 'ts'
         self.Beta = np.ones((2, n))
+        # self.Beta.fill(.1)
     def reset(self):
         self.Beta = np.ones((2, self.arms))
+        # self.Beta.fill(.1)
     def select_action(self):
         mean_rewards = np.random.beta(self.Beta[0], self.Beta[1])
         return np.argmax(mean_rewards)
@@ -121,10 +192,14 @@ class BLASTSAgent(TSAgent):
     def BLA(self, lam):
         samples = [] # (n x k)
         for i in range(self.samples):
-            mean_rewards = np.random.beta(self.Beta[0], self.Beta[1])
+            mean_rewards = np.random.beta(self.Beta[0], self.Beta[1]).tolist()
             samples.append(mean_rewards)
         opt_guess = np.max(samples, axis = 1)
-        update = np.exp2(-lam * np.array((opt_guess[:, np.newaxis] - samples) ** 2)) # (n x k)
+        # distortion = jnp.array((opt_guess[:, np.newaxis] - samples) ** 2)
+        # print(distortion[0])
+        # q_final = vectorized_blahut_arimoto(distortion, lam, samples)
+        distortion = np.array((opt_guess[:, np.newaxis] - samples) ** 2)
+        update = np.exp2(-lam * distortion) # (n x k)
 
         q_prior = np.zeros((self.samples, self.arms))
         q_prior.fill(1 / self.arms)
@@ -132,13 +207,16 @@ class BLASTSAgent(TSAgent):
         for i in range(self.num_iterations):
             q_i = np.mean(q_prior, axis = 0)
             q_i_cond = q_i * update
-            q_i_cond /= np.sum(q_i_cond)
+            q_i_cond /= np.sum(q_i_cond, axis=1, keepdims=True)
+            # print(np.shape(q_i_cond))
+            # print(q_i_cond)
             
             diff = np.max(np.abs(q_i_cond - q_prior))
             q_prior = q_i_cond
             if diff < self.max_diff:
                 break
-        return q_prior
+        q_final = q_prior
+        return q_final
 
 class adaBLASTSAgent(BLASTSAgent):
     # extras (varies):

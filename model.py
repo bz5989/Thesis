@@ -4,6 +4,7 @@ from agent import SimpleAgent, UCBAgent, TSAgent, GittinsAgent, BLASTSAgent, ada
 from environment import environment
 import matplotlib.pyplot as plt
 import math
+from tqdm import tqdm
 
 def load_from_disk(horizon):
     """
@@ -95,7 +96,7 @@ class model:
         self.cum = cum
         self.ratio = ratio
         self.plot_beta = plot_beta
-        if (len(beta_func_params) > 1) or adaBLASTS == False:
+        if adaBLASTS == False:
             self.plot_beta = False
         instances = []
         labels = []
@@ -143,30 +144,33 @@ class model:
                 instances.append(env)
                 labels.append("beta = {}".format(beta))
         if adaBLASTS:
+            self.func_labels = []
             for beta_func_param in beta_func_params:
                 label, beta_func = beta_func_param
                 adaBLASTS_agent = adaBLASTSAgent(arms, beta_func=beta_func)
                 env = environment(adaBLASTS_agent, num_steps, stress, delta)
                 instances.append(env)
                 labels.append("adaBLASTS = {}".format(label))
+                self.func_labels.append("adaBLASTS = {}".format(label))
         self.all_rewards = np.zeros((len(instances), num_runs, num_steps))
         self.all_regrets = np.zeros((len(instances), num_runs, num_steps))
         self.all_optimals = np.zeros((len(instances), num_runs, num_steps))
         if plot_beta:
-            self.all_betas = np.zeros((num_runs, num_steps))
+            self.all_betas = np.zeros((len(beta_func_params), num_runs, num_steps))
         self.instances = instances
         self.labels = labels
 
     # run all agents num_runs times for num_steps
     def run_all(self):
-        for i in range(len(self.instances)):
+        c = 0
+        for i in tqdm(range(len(self.instances))):
             instance = self.instances[i]
-            for run in range(self.num_runs):
+            for run in tqdm(range(self.num_runs)):
                 instance.reset()
                 instance.run()
                 rewards, regret, optimal = instance.get_values()
                 if (instance.agent.agent_type == 'adaBLASTS' and self.plot_beta):
-                    self.all_betas[run] = instance.get_betas()
+                    self.all_betas[c][run] = instance.get_betas()
                 self.all_rewards[i][run] = rewards
                 # if self.labels[i] == 'gittins':
                 #     self.all_regrets[i][run] = regret
@@ -174,6 +178,8 @@ class model:
                 #     self.all_regrets[i][run] = [v * (self.discount ** i) for (i, v) in enumerate(regret)]
                 self.all_regrets[i][run] = regret
                 self.all_optimals[i][run] = optimal
+            if (instance.agent.agent_type == 'adaBLASTS' and self.plot_beta):
+                c += 1
         # print(self.all_regrets)
         self.all_regrets *= self.discount_array()
 
@@ -199,7 +205,10 @@ class model:
             count += 1
         if count == 0:
             return
-        fig, axs = plt.subplots(count, 1, figsize=(8, 10))
+        print(count)
+        fig, axs = plt.subplots(count, 1, figsize=(8, 10), squeeze=False)
+        # print(axs)
+        axs = [ax[0] for ax in axs]
 
         g = -1
         if self.regular:
@@ -208,10 +217,7 @@ class model:
             # axs[g].set_xlim(left=step)
             axs[g].grid(True)
             for i, label in enumerate(self.labels):
-                if self.log2:
-                    axs[g].plot(np.mean(self.all_regrets[i], axis=0), label=label)
-                else:
-                    axs[g].plot(np.mean(self.all_regrets[i], axis=0), label=label)
+                axs[g].plot(np.mean(self.all_regrets[i], axis=0), label=label)
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Average Regret")
             axs[g].legend(loc="best")
@@ -222,10 +228,7 @@ class model:
             # axs[g].set_xlim(left=step)
             axs[g].grid(True)
             for i, label in enumerate(self.labels):
-                if self.log2:
-                    axs[g].plot(np.log2(np.mean(self.all_regrets[i], axis=0)), label=label)
-                else:
-                    axs[g].plot(np.mean(self.all_regrets[i], axis=0), label=label)
+                axs[g].plot(np.log2(np.mean(self.all_regrets[i], axis=0)), label=label)
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Average Regret")
             axs[g].legend(loc="best")
@@ -237,7 +240,6 @@ class model:
             axs[g].grid(True)
             for i, label in enumerate(self.labels):
                 axs[g].plot(np.cumsum(np.mean(self.all_regrets[i], axis=0)), label=label)
-    
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Cumulative Average Regret")
             # axs[1].legend(loc="best")
@@ -261,7 +263,10 @@ class model:
             g += 1
             axs[g].set_title(f"% Plot beta tracker for {self.arms} bandits")
             axs[g].grid(True)
-            axs[g].plot(np.mean(self.all_betas, axis=0))
+            # print(self.all_betas)
+            for i, label in enumerate(self.func_labels):
+                axs[g].plot(np.log2(np.mean(self.all_betas[i], axis=0)), label=label)
+            # axs[g].plot(np.mean(self.all_betas, axis=0))
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Beta")
 

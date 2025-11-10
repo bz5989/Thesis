@@ -1,7 +1,8 @@
 from scipy.stats import entropy
+import numpy as np
 from model import model
 import math
-import numpy as np
+import random
 
 # agent parameters:
 # agent.arms, agent.agent_type (should be 'adaBLASTS')
@@ -24,14 +25,81 @@ def beta_sq_t(agent, orig_beta=1000):
 def beta_log_t(agent, orig_beta=1000):
     return math.log(agent.time_step) * orig_beta
 
-def beta_information(agent):
+def beta_information_base(agent):
+    q_end = agent.BLA(agent.lam) # shape = (agent.samples, agent.arms)
+    q_ave = np.average(q_end, axis=0)
+    curr = entropy(q_ave)
+    curr -= np.mean(entropy(q_end, axis=1))
+    if agent.time_step == 1:
+        agent.total = curr
+    ret = max(agent.total / (curr + 1e-8) - 1, 0)
+    print(curr)
+    # print("lambda = {}".format(agent.lam))
+    # print(q_end)
+    print("beta = {}".format(ret))
+    return ret
+
+
+def beta_information_v1(agent):
+    q_end = agent.BLA(agent.lam) # shape = (agent.samples, agent.arms)
+    q_ave = np.average(q_end, axis=0)
+    curr = entropy(q_ave)
+    curr -= np.mean(entropy(q_end, axis=1))
+    if agent.time_step == 1:
+        agent.total = curr
+    ret = max(agent.total / (curr + 1e-3), 0)
+    # print("beta = {}".format(ret))
+    return ret
+
+def beta_information_exp(agent):
     q_end = agent.BLA(agent.lam) # shape = (agent.samples, agent.arms)
     q_ave = np.average(q_end, axis=0)
     # print(np.shape(q_ave))
     curr = entropy(q_ave)
+    # print(curr)
+    curr -= np.mean(entropy(q_end, axis=1))
+    # print(curr)
     if agent.time_step == 1:
         agent.total = curr
-    ret = agent.total / (curr + 1e-8) - 1
+    # print(q_ave)
+    # print(q_end)
+    # print(curr)
+    ret = np.exp(max(agent.total / (curr + 1e-3), 0)) - 1
+    # print("beta = {}".format(ret))
+    return ret
+
+def beta_information_sq(agent):
+    q_end = agent.BLA(agent.lam) # shape = (agent.samples, agent.arms)
+    q_ave = np.average(q_end, axis=0)
+    # print(np.shape(q_ave))
+    curr = entropy(q_ave)
+    # print(curr)
+    curr -= np.mean(entropy(q_end, axis=1))
+    # print(curr)
+    if agent.time_step == 1:
+        agent.total = curr
+    # print(q_ave)
+    # print(q_end)
+    # print(curr)
+    ret = (max(agent.total / (curr + 1e-3), 0)) ** 2
+    # print("beta = {}".format(ret))
+    return ret
+
+def beta_information_v3(agent):
+    q_end = agent.BLA(agent.lam) # shape = (agent.samples, agent.arms)
+    q_ave = np.average(q_end, axis=0)
+    # print(np.shape(q_ave))
+    curr = entropy(q_ave)
+    # print(curr)
+    curr -= np.mean(entropy(q_end, axis=1))
+    print(curr)
+    if agent.time_step == 1:
+        agent.total = curr
+    # print(q_ave)
+    # print(q_end)
+    print(curr)
+    ret = np.exp(max(agent.total / (curr + 1e-3), 0)) - 1
+    # print("beta = {}".format(ret))
     return ret
 
 def beta_unknown_tot(agent):
@@ -48,22 +116,29 @@ def beta_unknown_tot(agent):
     # estimate BA gain, then binary search
     return 0
 
+seed = 1000
+random.seed(seed)
+np.random.seed(seed)
+
 arms = 2
 num_steps = 100
-num_runs = 500
+num_runs = 1000
 # epsilons = [0, 0.1, 0.5, 0.9, 1]
 # beta_counts = 3
 # betas = np.logspace(-2,4, beta_counts)
-betas = [1, 100, 1000]
+betas = [100, 1000]
 beta_func_params = [
     # ("1_sq", beta_sq_t),
     # ("100_linear", beta_linear_t),
     # ("1000_sqrt", beta_sqrt_t),
-    ("info", beta_information)
+    ("base", beta_information_base),
+    # ("v1", beta_information_v1),
+    # ("exp", beta_information_exp),
+    # ("sq", beta_information_sq)
 ]
 
 new_model = model(arms, num_steps, num_runs, gittins=False, given=True, 
-                  BLASTS=False, betas=betas, adaBLASTS=True, beta_func_params=beta_func_params, 
+                  BLASTS=True, betas=betas, adaBLASTS=False, beta_func_params=beta_func_params, 
                   log2=True, cum=False, ratio=False, plot_beta=True)
 
 new_model.run_all()
