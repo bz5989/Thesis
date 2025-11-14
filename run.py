@@ -122,11 +122,11 @@ np.random.seed(seed)
 
 arms = 2
 num_steps = 100
-num_runs = 1000
+num_runs = 500
 # epsilons = [0, 0.1, 0.5, 0.9, 1]
 # beta_counts = 3
 # betas = np.logspace(-2,4, beta_counts)
-betas = [100, 1000]
+betas = [10, 1000]
 beta_func_params = [
     # ("1_sq", beta_sq_t),
     # ("100_linear", beta_linear_t),

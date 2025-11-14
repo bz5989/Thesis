@@ -4,6 +4,7 @@ import math
 import jax
 import time
 import jax.numpy as jnp
+jax.config.update("jax_enable_x64", True)
 
 def blahut_arimoto(distortion, beta, source=None, max_iters=1e4, tolerance=1e-5):
     """
@@ -22,7 +23,7 @@ def blahut_arimoto(distortion, beta, source=None, max_iters=1e4, tolerance=1e-5)
     num_samples, num_actions = distortion.shape
     if source is None:
         source = jnp.ones((num_samples,)) / num_samples
-
+    print(distortion.shape)
     exp_dist = jnp.exp2(-beta * distortion)
     channel = jnp.ones_like(distortion) / num_actions
     D, prev_D = jnp.inf, 0.0
@@ -52,19 +53,21 @@ def blahut_arimoto(distortion, beta, source=None, max_iters=1e4, tolerance=1e-5)
 #  - distortion -> None (use the same matrix for all calls)
 #  - beta -> 0 (iterate over the first axis of the betas array)
 #  - source -> None (use the same source for all calls)
-vectorized_blahut_arimoto = jax.jit(jax.vmap(blahut_arimoto, in_axes=(0, None, None)))
-
-
+vectorized_blahut_arimoto = jax.jit(jax.vmap(blahut_arimoto, in_axes=(None, 0, None)))
+blahut_arimoto = jax.jit(blahut_arimoto)
 # 1. Define the test instance
-p_source = 0.25 # Probability of source emitting a '0'
-source = jnp.array([[p_source, 1 - p_source], [p_source, 1 - p_source]]) # equivalent to samples
-distortion = jnp.array([[[0., 1.],   # d(0,0), d(0,1)
-                        [1., 0.]]])  # d(1,0), d(1,1)
+# source = jnp.array([[0.25, 0], [0.25, 0]]) # equivalent to samples
+# distortion = jnp.array([[[0., 1.],   # d(0,0), d(0,1)
+#                         [1., 0.]], 
+#                         [[0., 1.],
+#                          [1., 0.]]])  # d(1,0), d(1,1)
 
-print("Running vectorized Blahut-Arimoto for all beta values...")
+source = jnp.array([[0.6, 0.4], [0.8, 0.6], [0.2, 0.8]]) # (n x k)
+opt_guess = jnp.max(source, axis = 1)
+distortion = jnp.array((opt_guess[:, np.newaxis] - source) ** 2)
 # This runs the algorithm for all 100 betas in a single, highly optimized call
 start = time.time()
-optimal_channels = vectorized_blahut_arimoto(distortion, 10, source)
+optimal_channels = blahut_arimoto(distortion, 2, None)
 print(optimal_channels)
 # optimal_channels = vectorized_blahut_arimoto(distortion, jnp.array([1, 2, 3]), source)
 # print(optimal_channels)
@@ -184,9 +187,9 @@ class BLASTSAgent(TSAgent):
     def select_action(self):
         q_end = self.BLA(self.beta)
         choice = int(self.samples * np.random.rand())
-        q_choice = q_end[choice]
-        if not np.isclose(1, np.sum(q_choice)):
-            q_choice /= np.sum(q_choice)
+        q_choice = q_end[choice].astype('float64')
+        q_choice /= q_choice.sum()
+        # print(q_choice, np.sum(q_choice))
         action = np.random.choice(self.arms, p=q_choice)
         return action
     def BLA(self, lam):
@@ -195,27 +198,26 @@ class BLASTSAgent(TSAgent):
             mean_rewards = np.random.beta(self.Beta[0], self.Beta[1]).tolist()
             samples.append(mean_rewards)
         opt_guess = np.max(samples, axis = 1)
-        # distortion = jnp.array((opt_guess[:, np.newaxis] - samples) ** 2)
-        # print(distortion[0])
-        # q_final = vectorized_blahut_arimoto(distortion, lam, samples)
-        distortion = np.array((opt_guess[:, np.newaxis] - samples) ** 2)
-        update = np.exp2(-lam * distortion) # (n x k)
+        distortion = jnp.array((opt_guess[:, np.newaxis] - samples) ** 2)
+        q_final = blahut_arimoto(distortion, lam, None)
+        # distortion = np.array((opt_guess[:, np.newaxis] - samples) ** 2)
+        # update = np.exp2(-lam * distortion) # (n x k)
 
-        q_prior = np.zeros((self.samples, self.arms))
-        q_prior.fill(1 / self.arms)
+        # q_prior = np.zeros((self.samples, self.arms))
+        # q_prior.fill(1 / self.arms)
         
-        for i in range(self.num_iterations):
-            q_i = np.mean(q_prior, axis = 0)
-            q_i_cond = q_i * update
-            q_i_cond /= np.sum(q_i_cond, axis=1, keepdims=True)
-            # print(np.shape(q_i_cond))
-            # print(q_i_cond)
+        # for i in range(self.num_iterations):
+        #     q_i = np.mean(q_prior, axis = 0)
+        #     q_i_cond = q_i * update
+        #     q_i_cond /= np.sum(q_i_cond, axis=1, keepdims=True)
+        #     # print(np.shape(q_i_cond))
+        #     # print(q_i_cond)
             
-            diff = np.max(np.abs(q_i_cond - q_prior))
-            q_prior = q_i_cond
-            if diff < self.max_diff:
-                break
-        q_final = q_prior
+        #     diff = np.max(np.abs(q_i_cond - q_prior))
+        #     q_prior = q_i_cond
+        #     if diff < self.max_diff:
+        #         break
+        # q_final = q_prior
         return q_final
 
 class adaBLASTSAgent(BLASTSAgent):
