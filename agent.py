@@ -23,7 +23,7 @@ def blahut_arimoto(distortion, beta, source=None, max_iters=1e4, tolerance=1e-5)
     num_samples, num_actions = distortion.shape
     if source is None:
         source = jnp.ones((num_samples,)) / num_samples
-    print(distortion.shape)
+    # print(distortion.shape)
     exp_dist = jnp.exp2(-beta * distortion)
     channel = jnp.ones_like(distortion) / num_actions
     D, prev_D = jnp.inf, 0.0
@@ -33,7 +33,7 @@ def blahut_arimoto(distortion, beta, source=None, max_iters=1e4, tolerance=1e-5)
     def body_fun(val):
         channel, D, prev_D, iters = val
         prev_D = D
-        print(source)
+        # print(source)
         channel_marginal = jnp.matmul(source[jnp.newaxis, :], channel).squeeze()
         channel = channel_marginal * exp_dist
         channel /= jnp.sum(channel, axis=1, keepdims=True)
@@ -68,7 +68,7 @@ distortion = jnp.array((opt_guess[:, np.newaxis] - source) ** 2)
 # This runs the algorithm for all 100 betas in a single, highly optimized call
 start = time.time()
 optimal_channels = blahut_arimoto(distortion, 2, None)
-print(optimal_channels)
+# print(optimal_channels)
 # optimal_channels = vectorized_blahut_arimoto(distortion, jnp.array([1, 2, 3]), source)
 # print(optimal_channels)
 print("Done in {} seconds".format(time.time() - start))
@@ -181,7 +181,7 @@ class BLASTSAgent(TSAgent):
         if 'samples' in extras:
             self.samples = extras['samples']
         else:
-            self.samples = 32
+            self.samples = 128
         if 'beta' in extras:
             self.beta = extras['beta']
     def select_action(self):
@@ -231,11 +231,15 @@ class adaBLASTSAgent(BLASTSAgent):
         self.agent_type = 'adaBLASTS'
         self.lam = 1e9
         self.beta_func = extras['beta_func']
+        self.mult = extras['mult']
         self.time_step = 1
+        self.a_star = 0
         self.beta = self.beta_func(self)
     def reset(self):
         self.Beta = np.ones((2, self.arms))
         self.time_step = 1
+        self.a_star = 0
+        self.beta = self.beta_func(self)
     def select_action(self):
         self.beta = self.beta_func(self)
         self.time_step += 1

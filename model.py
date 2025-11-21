@@ -57,7 +57,9 @@ class model:
                  TS=False, gittins=False, given=False, 
                  BLASTS=False, adaBLASTS=False, 
                  betas=[], beta_func_params=[], 
-                 regular=True, log2=False, cum=True, ratio=False, plot_beta=False):
+                 regular=True, log2=False, cum=True, ratio=False, 
+                 plot_beta=False, plot_a_star=False,
+                 load_in=False, location="model_data.npz"):
         """
         Initializes an environment for a bandit agent
 
@@ -83,6 +85,11 @@ class model:
             ratio (Boolean): Turn on/off plot of ratio of agents to gittins (requires gittins or given to be True)
             plot_beta (Boolean): Turn on/off plot of beta values (only valid when adaBLASTS and one beta_func)
         """
+
+        if load_in:
+            self.get_all_params(location)
+            return
+
         self.arms = arms
         self.num_steps = num_steps
         self.num_runs = num_runs
@@ -91,13 +98,7 @@ class model:
         self.delta = delta
         self.given = given
         self.gittins = gittins
-        self.regular = regular
-        self.log2 = log2
-        self.cum = cum
-        self.ratio = ratio
-        self.plot_beta = plot_beta
-        if adaBLASTS == False:
-            self.plot_beta = False
+        self.adaBLASTS = adaBLASTS
         instances = []
         labels = []
         if simple:
@@ -143,11 +144,15 @@ class model:
                 env = environment(BLASTS_agent, num_steps, stress, delta)
                 instances.append(env)
                 labels.append("beta = {}".format(beta))
-        if adaBLASTS:
-            self.func_labels = []
+        self.func_labels = []
+        if self.adaBLASTS:
             for beta_func_param in beta_func_params:
-                label, beta_func = beta_func_param
-                adaBLASTS_agent = adaBLASTSAgent(arms, beta_func=beta_func)
+                if len(beta_func_param) == 3:
+                    label, beta_func, mult = beta_func_param
+                else:
+                    label, beta_func = beta_func_param
+                    mult = 1
+                adaBLASTS_agent = adaBLASTSAgent(arms, beta_func=beta_func, mult=mult)
                 env = environment(adaBLASTS_agent, num_steps, stress, delta)
                 instances.append(env)
                 labels.append("adaBLASTS = {}".format(label))
@@ -155,10 +160,39 @@ class model:
         self.all_rewards = np.zeros((len(instances), num_runs, num_steps))
         self.all_regrets = np.zeros((len(instances), num_runs, num_steps))
         self.all_optimals = np.zeros((len(instances), num_runs, num_steps))
-        if plot_beta:
-            self.all_betas = np.zeros((len(beta_func_params), num_runs, num_steps))
+        self.all_a_stars = np.zeros((len(beta_func_params), num_runs, num_steps))
+        self.all_betas = np.zeros((len(beta_func_params), num_runs, num_steps))
         self.instances = instances
-        self.labels = labels
+        self.labels = np.array(labels)
+        self.func_labels = np.array(self.func_labels)
+
+    def save_all_params(self, filename):
+        params = np.array([self.arms, self.gittins, self.given, self.where_gittins, 
+                           self.num_steps, self.num_runs, self.stress, self.delta, self.adaBLASTS])
+        np.savez(filename, 
+                 rewards=self.all_rewards, regrets=self.all_regrets, optimals=self.all_optimals, 
+                 a_stars=self.all_a_stars, betas=self.all_betas, 
+                 labels=self.labels, func_labels=self.func_labels, params=params)
+        
+    def get_all_params(self, filename):
+        data = np.load(filename, allow_pickle=True)
+        self.all_rewards = data['rewards']
+        self.all_regrets = data['regrets']
+        self.all_optimals = data['optimals']
+        self.all_a_stars = data['a_stars']
+        self.all_betas = data['betas']
+        self.labels = data['labels']
+        self.func_labels = data['func_labels']
+        params = data['params']
+        self.arms = int(params[0])
+        self.gittins = bool(params[1])
+        self.given = bool(params[2])
+        self.where_gittins = int(params[3])
+        self.num_steps = int(params[4])
+        self.num_runs = int(params[5])
+        self.stress = bool(params[6])
+        self.delta = float(params[7])
+        self.adaBLASTS = bool(params[8])
 
     # run all agents num_runs times for num_steps
     def run_all(self):
@@ -169,8 +203,9 @@ class model:
                 instance.reset()
                 instance.run()
                 rewards, regret, optimal = instance.get_values()
-                if (instance.agent.agent_type == 'adaBLASTS' and self.plot_beta):
+                if (instance.agent.agent_type == 'adaBLASTS'):
                     self.all_betas[c][run] = instance.get_betas()
+                    self.all_a_stars[c][run] = instance.get_a_stars()
                 self.all_rewards[i][run] = rewards
                 # if self.labels[i] == 'gittins':
                 #     self.all_regrets[i][run] = regret
@@ -178,7 +213,7 @@ class model:
                 #     self.all_regrets[i][run] = [v * (self.discount ** i) for (i, v) in enumerate(regret)]
                 self.all_regrets[i][run] = regret
                 self.all_optimals[i][run] = optimal
-            if (instance.agent.agent_type == 'adaBLASTS' and self.plot_beta):
+            if (instance.agent.agent_type == 'adaBLASTS'):
                 c += 1
         # print(self.all_regrets)
         self.all_regrets *= self.discount_array()
@@ -202,6 +237,8 @@ class model:
         if self.ratio and (self.gittins or self.given):
             count += 1
         if self.plot_beta:
+            count += 1
+        if self.plot_a_star:
             count += 1
         if count == 0:
             return
@@ -263,12 +300,27 @@ class model:
             g += 1
             axs[g].set_title(f"% Plot beta tracker for {self.arms} bandits")
             axs[g].grid(True)
+
+            invert_all_a_stars = 1 / (self.all_a_stars + 1e-6)
             # print(self.all_betas)
             for i, label in enumerate(self.func_labels):
                 axs[g].plot(np.log2(np.mean(self.all_betas[i], axis=0)), label=label)
+                axs[g].plot(np.log2(np.mean(invert_all_a_stars[i], axis=0)), label=label)
+                # axs[g].fill_between(x = range(0, 100), y1=np.log2(np.mean(self.all_betas[i], axis=0) - np.std(self.all_betas[i], axis=0)), y2=np.log2(np.mean(self.all_betas[i], axis=0) + np.std(self.all_betas[i], axis=0)), label=label)
             # axs[g].plot(np.mean(self.all_betas, axis=0))
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Beta")
+        
+        if self.plot_a_star:
+            g += 1
+            axs[g].set_title(f"% Plot a* tracker for {self.arms} bandits")
+            axs[g].grid(True)
+            # print(self.all_betas)
+            for i, label in enumerate(self.func_labels):
+                axs[g].plot(np.mean(self.all_a_stars[i], axis=0), label=label)
+            # axs[g].plot(np.mean(self.all_betas, axis=0))
+            axs[g].set_xlabel("Steps")
+            axs[g].set_ylabel("Difference in Entropies")
 
         # use a color map to distinguish between the lines in the plot
         plt.set_cmap('tab10')
@@ -276,5 +328,14 @@ class model:
         plt.show()
 
     # plot all agents
-    def plot_all(self):
+    def plot_all(self, regular=True, log2=False, cum=False, ratio=False, plot_beta=False, plot_a_star=False):
+        self.regular = regular
+        self.log2 = log2
+        self.cum = cum
+        self.ratio = ratio
+        self.plot_beta = plot_beta
+        self.plot_a_star = plot_a_star
+        if self.adaBLASTS == False:
+            self.plot_beta = False
+            self.plot_a_star = False
         self.plot_all_from_step(0)

@@ -48,6 +48,7 @@ class environment:
             self.optimal[self.step] = 1
         if self.agent.agent_type == 'adaBLASTS':
             self.beta_vals[self.step] = self.agent.beta
+            self.a_stars[self.step] = self.agent.a_star
         self.step += 1
 
     def run(self):
@@ -63,6 +64,7 @@ class environment:
         self.regret = np.zeros(self.num_steps)
         self.optimal = np.zeros(self.num_steps)
         self.beta_vals = np.zeros(self.num_steps)
+        self.a_stars = np.zeros(self.num_steps)
         self.step = 0
         if self.stress:
             good = 0.5 + self.delta
@@ -81,3 +83,6 @@ class environment:
     
     def get_betas(self):
         return self.beta_vals
+    
+    def get_a_stars(self):
+        return self.a_stars

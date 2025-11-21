@@ -30,13 +30,28 @@ def beta_information_base(agent):
     q_ave = np.average(q_end, axis=0)
     curr = entropy(q_ave)
     curr -= np.mean(entropy(q_end, axis=1))
+    agent.a_star = curr
     if agent.time_step == 1:
         agent.total = curr
-    ret = max(agent.total / (curr + 1e-8) - 1, 0)
-    print(curr)
+    ret = agent.mult * max(agent.total / (curr + 1e-8) - 1, 0)
+    # print(curr)
     # print("lambda = {}".format(agent.lam))
     # print(q_end)
-    print("beta = {}".format(ret))
+    # print("beta = {}".format(ret))
+    return ret
+
+def beta_information_scaled(agent):
+    q_end = agent.BLA(agent.lam) # shape = (agent.samples, agent.arms)
+    q_ave = np.average(q_end, axis=0)
+    curr = entropy(q_ave)
+    curr -= np.mean(entropy(q_end, axis=1))
+    if agent.time_step == 1:
+        agent.total = curr
+    ret = agent.mult * max(agent.total * agent.total / (curr + 1e-8) - 1, 0)
+    # print(curr)
+    # print("lambda = {}".format(agent.lam))
+    # print(q_end)
+    # print("beta = {}".format(ret))
     return ret
 
 
@@ -116,31 +131,31 @@ def beta_unknown_tot(agent):
     # estimate BA gain, then binary search
     return 0
 
-seed = 1000
+seed = 35
 random.seed(seed)
 np.random.seed(seed)
 
 arms = 2
 num_steps = 100
-num_runs = 500
+num_runs = 1
 # epsilons = [0, 0.1, 0.5, 0.9, 1]
 # beta_counts = 3
 # betas = np.logspace(-2,4, beta_counts)
-betas = [10, 1000]
+betas = [1000]
 beta_func_params = [
     # ("1_sq", beta_sq_t),
     # ("100_linear", beta_linear_t),
     # ("1000_sqrt", beta_sqrt_t),
-    ("base", beta_information_base),
+    # ("base", beta_information_base),
     # ("v1", beta_information_v1),
     # ("exp", beta_information_exp),
     # ("sq", beta_information_sq)
+    ("{}".format(j), beta_information_base, j) for j in [1]
 ]
 
 new_model = model(arms, num_steps, num_runs, gittins=False, given=True, 
-                  BLASTS=True, betas=betas, adaBLASTS=False, beta_func_params=beta_func_params, 
-                  log2=True, cum=False, ratio=False, plot_beta=True)
+                  BLASTS=True, betas=betas, adaBLASTS=True, beta_func_params=beta_func_params)
 
 new_model.run_all()
-
-new_model.plot_all()
+new_model.save_all_params("test.npz")
+new_model.plot_all(log2=True, cum=False, ratio=False, plot_beta=True, plot_a_star=True)
