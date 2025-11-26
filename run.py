@@ -26,7 +26,7 @@ def beta_log_t(agent, orig_beta=1000):
     return math.log(agent.time_step) * orig_beta
 
 def beta_information_base(agent):
-    q_end = agent.BLA(agent.lam) # shape = (agent.samples, agent.arms)
+    q_end = agent.BLA(agent.lam, agent.inf_samples) # shape = (agent.samples, agent.arms)
     q_ave = np.average(q_end, axis=0)
     curr = entropy(q_ave)
     curr -= np.mean(entropy(q_end, axis=1))
@@ -131,13 +131,13 @@ def beta_unknown_tot(agent):
     # estimate BA gain, then binary search
     return 0
 
-seed = 35
+seed = 58
 random.seed(seed)
 np.random.seed(seed)
 
 arms = 2
 num_steps = 100
-num_runs = 1
+num_runs = 20
 # epsilons = [0, 0.1, 0.5, 0.9, 1]
 # beta_counts = 3
 # betas = np.logspace(-2,4, beta_counts)

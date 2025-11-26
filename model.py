@@ -243,7 +243,7 @@ class model:
         if count == 0:
             return
         print(count)
-        fig, axs = plt.subplots(count, 1, figsize=(8, 10), squeeze=False)
+        fig, axs = plt.subplots(count, 1, figsize=(8, 9), squeeze=False)
         # print(axs)
         axs = [ax[0] for ax in axs]
 
@@ -304,12 +304,16 @@ class model:
             invert_all_a_stars = 1 / (self.all_a_stars + 1e-6)
             # print(self.all_betas)
             for i, label in enumerate(self.func_labels):
-                axs[g].plot(np.log2(np.mean(self.all_betas[i], axis=0)), label=label)
-                axs[g].plot(np.log2(np.mean(invert_all_a_stars[i], axis=0)), label=label)
+                axs[g].plot(np.mean(self.all_betas[i], axis=0), label="betas")
+                axs[g].plot(np.mean(invert_all_a_stars[i], axis=0), label="1 / a*")
+                axs[g].plot(np.mean(np.log(self.all_betas[i]), axis=0), label="log")
+                axs[g].plot(np.mean(np.sqrt(self.all_betas[i]), axis=0), label="sqrt")
                 # axs[g].fill_between(x = range(0, 100), y1=np.log2(np.mean(self.all_betas[i], axis=0) - np.std(self.all_betas[i], axis=0)), y2=np.log2(np.mean(self.all_betas[i], axis=0) + np.std(self.all_betas[i], axis=0)), label=label)
             # axs[g].plot(np.mean(self.all_betas, axis=0))
+            plt.yscale('log')
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Beta")
+            axs[g].legend(loc="best")
         
         if self.plot_a_star:
             g += 1
@@ -319,6 +323,7 @@ class model:
             for i, label in enumerate(self.func_labels):
                 axs[g].plot(np.mean(self.all_a_stars[i], axis=0), label=label)
             # axs[g].plot(np.mean(self.all_betas, axis=0))
+            plt.yscale('log')
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Difference in Entropies")
 

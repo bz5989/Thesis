@@ -30,6 +30,7 @@ class environment:
             self.q_star = q_star
         else:
             self.q_star = np.array(np.random.rand(self.agent.arms))
+            print(self.q_star[1] - self.q_star[0])
         self.optimum = np.argmax(self.q_star)
 
     # runs an agent for one step

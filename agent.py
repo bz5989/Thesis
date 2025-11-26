@@ -182,6 +182,7 @@ class BLASTSAgent(TSAgent):
             self.samples = extras['samples']
         else:
             self.samples = 128
+        self.inf_samples = 20000
         if 'beta' in extras:
             self.beta = extras['beta']
     def select_action(self):
@@ -192,9 +193,13 @@ class BLASTSAgent(TSAgent):
         # print(q_choice, np.sum(q_choice))
         action = np.random.choice(self.arms, p=q_choice)
         return action
-    def BLA(self, lam):
+    def BLA(self, lam, inf_samples=None):
+        if inf_samples is not None:
+            num_samples = self.inf_samples
+        else:
+            num_samples = self.samples
         samples = [] # (n x k)
-        for i in range(self.samples):
+        for i in range(num_samples):
             mean_rewards = np.random.beta(self.Beta[0], self.Beta[1]).tolist()
             samples.append(mean_rewards)
         opt_guess = np.max(samples, axis = 1)
@@ -235,6 +240,7 @@ class adaBLASTSAgent(BLASTSAgent):
         self.time_step = 1
         self.a_star = 0
         self.beta = self.beta_func(self)
+        print(self.total)
     def reset(self):
         self.Beta = np.ones((2, self.arms))
         self.time_step = 1
