@@ -147,12 +147,8 @@ class model:
         self.func_labels = []
         if self.adaBLASTS:
             for beta_func_param in beta_func_params:
-                if len(beta_func_param) == 3:
-                    label, beta_func, mult = beta_func_param
-                else:
-                    label, beta_func = beta_func_param
-                    mult = 1
-                adaBLASTS_agent = adaBLASTSAgent(arms, beta_func=beta_func, mult=mult)
+                label, beta_func = beta_func_param
+                adaBLASTS_agent = adaBLASTSAgent(arms, beta_func=beta_func)
                 env = environment(adaBLASTS_agent, num_steps, stress, delta)
                 instances.append(env)
                 labels.append("adaBLASTS = {}".format(label))
@@ -326,6 +322,7 @@ class model:
             plt.yscale('log')
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Difference in Entropies")
+            axs[g].legend(loc="best")
 
         # use a color map to distinguish between the lines in the plot
         plt.set_cmap('tab10')

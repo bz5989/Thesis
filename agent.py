@@ -182,7 +182,7 @@ class BLASTSAgent(TSAgent):
             self.samples = extras['samples']
         else:
             self.samples = 128
-        self.inf_samples = 20000
+        self.inf_samples = 10000
         if 'beta' in extras:
             self.beta = extras['beta']
     def select_action(self):
@@ -236,7 +236,7 @@ class adaBLASTSAgent(BLASTSAgent):
         self.agent_type = 'adaBLASTS'
         self.lam = 1e9
         self.beta_func = extras['beta_func']
-        self.mult = extras['mult']
+        self.mult = 1
         self.time_step = 1
         self.a_star = 0
         self.beta = self.beta_func(self)

@@ -3,6 +3,7 @@ import numpy as np
 from model import model
 import math
 import random
+from functools import partial
 
 # agent parameters:
 # agent.arms, agent.agent_type (should be 'adaBLASTS')
@@ -25,7 +26,7 @@ def beta_sq_t(agent, orig_beta=1000):
 def beta_log_t(agent, orig_beta=1000):
     return math.log(agent.time_step) * orig_beta
 
-def beta_information_base(agent):
+def beta_information_base(agent, mult=1):
     q_end = agent.BLA(agent.lam, agent.inf_samples) # shape = (agent.samples, agent.arms)
     q_ave = np.average(q_end, axis=0)
     curr = entropy(q_ave)
@@ -33,21 +34,21 @@ def beta_information_base(agent):
     agent.a_star = curr
     if agent.time_step == 1:
         agent.total = curr
-    ret = agent.mult * max(agent.total / (curr + 1e-8) - 1, 0)
+    ret = mult * max(agent.total / (curr + 1e-8) - 1, 0)
     # print(curr)
     # print("lambda = {}".format(agent.lam))
     # print(q_end)
     # print("beta = {}".format(ret))
     return ret
 
-def beta_information_scaled(agent):
+def beta_information_scaled(agent, mult=1):
     q_end = agent.BLA(agent.lam) # shape = (agent.samples, agent.arms)
     q_ave = np.average(q_end, axis=0)
     curr = entropy(q_ave)
     curr -= np.mean(entropy(q_end, axis=1))
     if agent.time_step == 1:
         agent.total = curr
-    ret = agent.mult * max(agent.total * agent.total / (curr + 1e-8) - 1, 0)
+    ret = mult * max(agent.total * agent.total / (curr + 1e-8) - 1, 0)
     # print(curr)
     # print("lambda = {}".format(agent.lam))
     # print(q_end)
@@ -142,6 +143,7 @@ num_runs = 20
 # beta_counts = 3
 # betas = np.logspace(-2,4, beta_counts)
 betas = [1000]
+# label, function, [multiplier]
 beta_func_params = [
     # ("1_sq", beta_sq_t),
     # ("100_linear", beta_linear_t),
@@ -150,8 +152,10 @@ beta_func_params = [
     # ("v1", beta_information_v1),
     # ("exp", beta_information_exp),
     # ("sq", beta_information_sq)
-    ("{}".format(j), beta_information_base, j) for j in [1]
+    ("{}".format(j), partial(beta_information_base, mult=j)) for j in [1, 10]
 ]
+
+# print(beta_func_params)
 
 new_model = model(arms, num_steps, num_runs, gittins=False, given=True, 
                   BLASTS=True, betas=betas, adaBLASTS=True, beta_func_params=beta_func_params)
