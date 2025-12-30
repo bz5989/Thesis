@@ -1,0 +1,164 @@
+import numpy as np
+import matplotlib.pyplot as plt
+
+class plotting_model:
+    def __init__(self, location="model_data.npz"):
+        """
+        Initializes an environment for a bandit agent
+
+        Args: 
+            location (str): location of saved model data
+        """
+        self.get_all_params(location)
+        
+    def get_all_params(self, filename):
+        data = np.load(filename, allow_pickle=True)
+        self.all_rewards = data['rewards']
+        self.all_regrets = data['regrets']
+        self.all_optimals = data['optimals']
+        self.all_a_stars = data['a_stars']
+        self.all_betas = data['betas']
+        self.entropies = data['entropies']
+        self.labels = data['labels']
+        self.func_labels = data['func_labels']
+        params = data['params']
+        self.arms = int(params[0])
+        self.gittins = bool(params[1])
+        self.given = bool(params[2])
+        self.where_gittins = int(params[3])
+        self.num_steps = int(params[4])
+        self.num_runs = int(params[5])
+        self.stress = bool(params[6])
+        self.delta = float(params[7])
+        self.adaBLASTS = bool(params[8])
+
+    # plot all agents
+    def plot_all_from_step(self, step):
+        # set the font size
+        plt.rcParams.update({'font.size': 12})
+
+        count = 0
+        if self.regular:
+            count += 1
+        if self.log2:
+            count += 1
+        if self.cum:
+            count += 1
+        if self.ratio and (self.gittins or self.given):
+            count += 1
+        if self.plot_beta:
+            count += 1
+        if self.plot_a_star:
+            count += 1
+        if count == 0:
+            return
+        # print(count)
+        fig, axs = plt.subplots(count, 1, figsize=(8, 9), squeeze=False)
+        # print(axs)
+        axs = [ax[0] for ax in axs]
+
+        g = -1
+        if self.regular:
+            g += 1
+            axs[g].set_title(f"Episodic Regret for {self.arms} bandits")
+            # axs[g].set_xlim(left=step)
+            axs[g].grid(True)
+            for i, label in enumerate(self.labels):
+                axs[g].plot(np.mean(self.all_regrets[i], axis=0), label=label)
+            axs[g].set_xlabel("Steps")
+            axs[g].set_ylabel("Average Regret")
+            axs[g].legend(loc="best")
+
+        if self.log2:
+            g += 1
+            axs[g].set_title(f"Log Episodic Regret for {self.arms} bandits")
+            # axs[g].set_xlim(left=step)
+            axs[g].grid(True)
+            for i, label in enumerate(self.labels):
+                axs[g].plot(np.log2(np.mean(self.all_regrets[i], axis=0)), label=label)
+            axs[g].set_xlabel("Steps")
+            axs[g].set_ylabel("Average Regret")
+            axs[g].legend(loc="best")
+
+        if self.cum:
+            g += 1
+            axs[g].set_title(f"% Cumulative Regret for {self.arms} bandits")
+            # axs[g].set_xlim(left=step)
+            axs[g].grid(True)
+            for i, label in enumerate(self.labels):
+                axs[g].plot(np.cumsum(np.mean(self.all_regrets[i], axis=0)), label=label)
+            axs[g].set_xlabel("Steps")
+            axs[g].set_ylabel("Cumulative Average Regret")
+            # axs[1].legend(loc="best")
+
+        if self.ratio and (self.gittins or self.given):
+            g += 1
+            # plot the regret ratio relative to gittins in the bottom subplot
+            axs[g].set_title(f"% Relative Regret for {self.arms} bandits")
+            # axs[2].set_xlim(left=step)
+            axs[g].grid(True)
+            gittins = np.mean(self.all_regrets[self.where_gittins], axis=0)
+            for i, label in enumerate(self.labels):
+                if i != self.where_gittins:
+                    axs[g].plot(np.mean(self.all_regrets[i], axis=0) / gittins, label=label)
+    
+            axs[g].set_xlabel("Steps")
+            axs[g].set_ylabel("Regret Ratio vs. Gittins")
+            axs[g].legend(loc="best")
+
+        if self.plot_beta:
+            g += 1
+            axs[g].set_title(f"% Plot beta tracker for {self.arms} bandits")
+            axs[g].grid(True)
+
+            invert_all_a_stars = 1 / (self.all_a_stars + 1e-6)
+            # print(self.all_betas)
+            for i, label in enumerate(self.func_labels):
+                axs[g].plot(np.log(np.mean(self.all_betas[i], axis=0)), label=label)
+                # axs[g].plot(np.mean(invert_all_a_stars[i], axis=0), label="1 / a*")
+                # axs[g].plot(np.mean(np.log(self.all_betas[i]), axis=0), label="log")
+                # axs[g].plot(np.mean(np.sqrt(self.all_betas[i]), axis=0), label="sqrt")
+                # axs[g].fill_between(x = range(0, 100), y1=np.log2(np.mean(self.all_betas[i], axis=0) - np.std(self.all_betas[i], axis=0)), y2=np.log2(np.mean(self.all_betas[i], axis=0) + np.std(self.all_betas[i], axis=0)), label=label)
+            # axs[g].plot(np.mean(self.all_betas, axis=0))
+            axs[g].set_xlabel("Steps")
+            axs[g].set_ylabel("Beta")
+
+            # axs[g].set_yscale('log')
+            # axs[g].set_ylim(top=1000)
+
+            axs[g].legend(loc="best")
+        
+        if self.plot_a_star:
+            g += 1
+            axs[g].set_title(f"% Plot a* tracker for {self.arms} bandits")
+            axs[g].grid(True)
+            # print(self.all_betas)
+            for i, label in enumerate(self.func_labels):
+                axs[g].plot(np.mean(self.all_a_stars[i], axis=0), label=label)
+            # axs[g].plot(np.mean(self.all_betas, axis=0))
+            if self.gittins or self.given:
+                entropies = self.entropies
+                # print(np.mean(entropies, axis=0))
+                axs[g].plot(np.mean(entropies, axis=0), label="Gittins")
+            # axs[g].set_yscale('log')
+            axs[g].set_xlabel("Steps")
+            axs[g].set_ylabel("Difference in Entropies")
+            axs[g].legend(loc="best")
+
+        # use a color map to distinguish between the lines in the plot
+        plt.set_cmap('tab10')
+
+        plt.show()
+
+    # plot all agents
+    def plot_all(self, regular=True, log2=False, cum=False, ratio=False, plot_beta=False, plot_a_star=False):
+        self.regular = regular
+        self.log2 = log2
+        self.cum = cum
+        self.ratio = ratio
+        self.plot_beta = plot_beta
+        self.plot_a_star = plot_a_star
+        if self.adaBLASTS == False:
+            self.plot_beta = False
+            self.plot_a_star = False
+        self.plot_all_from_step(0)
