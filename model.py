@@ -158,6 +158,7 @@ class model:
         self.all_optimals = np.zeros((len(instances), num_runs, num_steps))
         self.all_a_stars = np.zeros((len(beta_func_params), num_runs, num_steps))
         self.all_betas = np.zeros((len(beta_func_params), num_runs, num_steps))
+        self.entropies = np.zeros((num_runs, num_steps))
         self.instances = instances
         self.labels = np.array(labels)
         self.func_labels = np.array(self.func_labels)
@@ -167,7 +168,7 @@ class model:
                            self.num_steps, self.num_runs, self.stress, self.delta, self.adaBLASTS])
         np.savez(filename, 
                  rewards=self.all_rewards, regrets=self.all_regrets, optimals=self.all_optimals, 
-                 a_stars=self.all_a_stars, betas=self.all_betas, 
+                 a_stars=self.all_a_stars, betas=self.all_betas, entropies=self.entropies,
                  labels=self.labels, func_labels=self.func_labels, params=params)
         
     def get_all_params(self, filename):
@@ -177,6 +178,7 @@ class model:
         self.all_optimals = data['optimals']
         self.all_a_stars = data['a_stars']
         self.all_betas = data['betas']
+        self.entropies = data['entropies']
         self.labels = data['labels']
         self.func_labels = data['func_labels']
         params = data['params']
@@ -195,6 +197,7 @@ class model:
         c = 0
         for i in tqdm(range(len(self.instances))):
             instance = self.instances[i]
+            print(instance.diff)
             for run in tqdm(range(self.num_runs)):
                 instance.reset()
                 instance.run()
@@ -202,6 +205,8 @@ class model:
                 if (instance.agent.agent_type == 'adaBLASTS'):
                     self.all_betas[c][run] = instance.get_betas()
                     self.all_a_stars[c][run] = instance.get_a_stars()
+                if (instance.agent.agent_type == 'gittins'):
+                    self.entropies[run] = instance.get_entropy()
                 self.all_rewards[i][run] = rewards
                 # if self.labels[i] == 'gittins':
                 #     self.all_regrets[i][run] = regret
@@ -238,7 +243,7 @@ class model:
             count += 1
         if count == 0:
             return
-        print(count)
+        # print(count)
         fig, axs = plt.subplots(count, 1, figsize=(8, 9), squeeze=False)
         # print(axs)
         axs = [ax[0] for ax in axs]
@@ -300,15 +305,18 @@ class model:
             invert_all_a_stars = 1 / (self.all_a_stars + 1e-6)
             # print(self.all_betas)
             for i, label in enumerate(self.func_labels):
-                axs[g].plot(np.mean(self.all_betas[i], axis=0), label="betas")
-                axs[g].plot(np.mean(invert_all_a_stars[i], axis=0), label="1 / a*")
-                axs[g].plot(np.mean(np.log(self.all_betas[i]), axis=0), label="log")
-                axs[g].plot(np.mean(np.sqrt(self.all_betas[i]), axis=0), label="sqrt")
+                axs[g].plot(np.log(np.mean(self.all_betas[i], axis=0)), label=label)
+                # axs[g].plot(np.mean(invert_all_a_stars[i], axis=0), label="1 / a*")
+                # axs[g].plot(np.mean(np.log(self.all_betas[i]), axis=0), label="log")
+                # axs[g].plot(np.mean(np.sqrt(self.all_betas[i]), axis=0), label="sqrt")
                 # axs[g].fill_between(x = range(0, 100), y1=np.log2(np.mean(self.all_betas[i], axis=0) - np.std(self.all_betas[i], axis=0)), y2=np.log2(np.mean(self.all_betas[i], axis=0) + np.std(self.all_betas[i], axis=0)), label=label)
             # axs[g].plot(np.mean(self.all_betas, axis=0))
-            plt.yscale('log')
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Beta")
+
+            # axs[g].set_yscale('log')
+            # axs[g].set_ylim(top=1000)
+
             axs[g].legend(loc="best")
         
         if self.plot_a_star:
@@ -319,7 +327,11 @@ class model:
             for i, label in enumerate(self.func_labels):
                 axs[g].plot(np.mean(self.all_a_stars[i], axis=0), label=label)
             # axs[g].plot(np.mean(self.all_betas, axis=0))
-            plt.yscale('log')
+            if self.gittins or self.given:
+                entropies = self.entropies
+                # print(np.mean(entropies, axis=0))
+                axs[g].plot(np.mean(entropies, axis=0), label="Gittins")
+            # axs[g].set_yscale('log')
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Difference in Entropies")
             axs[g].legend(loc="best")

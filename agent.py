@@ -1,5 +1,6 @@
 import numpy as np
 import math
+from scipy.stats import beta
 
 import jax
 import time
@@ -164,6 +165,8 @@ class GittinsAgent(TSAgent):
             if curr > likelihood:
                 index = i
                 likelihood = curr
+                ent = beta.entropy([int(self.Beta[0][i])], [int(self.Beta[1][i])])
+        self.entropy = ent
         return index
 
 class BLASTSAgent(TSAgent):
@@ -181,8 +184,8 @@ class BLASTSAgent(TSAgent):
         if 'samples' in extras:
             self.samples = extras['samples']
         else:
-            self.samples = 128
-        self.inf_samples = 10000
+            self.samples = 500
+        self.inf_samples = 5000
         if 'beta' in extras:
             self.beta = extras['beta']
     def select_action(self):
@@ -240,7 +243,7 @@ class adaBLASTSAgent(BLASTSAgent):
         self.time_step = 1
         self.a_star = 0
         self.beta = self.beta_func(self)
-        print(self.total)
+        # print(self.total)
     def reset(self):
         self.Beta = np.ones((2, self.arms))
         self.time_step = 1

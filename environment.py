@@ -20,6 +20,9 @@ class environment:
         self.optimal = np.zeros(num_steps)
         self.step = 0
         self.delta = delta
+        self.beta_vals = np.zeros(num_steps)
+        self.a_stars = np.zeros(num_steps)
+        self.entropies = np.zeros(num_steps)
         
         if stress:
             good = 0.5 + delta
@@ -30,8 +33,9 @@ class environment:
             self.q_star = q_star
         else:
             self.q_star = np.array(np.random.rand(self.agent.arms))
-            print(self.q_star[1] - self.q_star[0])
+            # print(self.q_star[1] - self.q_star[0])
         self.optimum = np.argmax(self.q_star)
+        self.diff = 2 * self.optimum - np.sum(self.q_star)
 
     # runs an agent for one step
     def run_step(self):
@@ -50,6 +54,8 @@ class environment:
         if self.agent.agent_type == 'adaBLASTS':
             self.beta_vals[self.step] = self.agent.beta
             self.a_stars[self.step] = self.agent.a_star
+        if self.agent.agent_type == 'gittins':
+            self.entropies[self.step] = self.agent.entropy
         self.step += 1
 
     def run(self):
@@ -66,6 +72,7 @@ class environment:
         self.optimal = np.zeros(self.num_steps)
         self.beta_vals = np.zeros(self.num_steps)
         self.a_stars = np.zeros(self.num_steps)
+        self.entropies = np.zeros(self.num_steps)
         self.step = 0
         if self.stress:
             good = 0.5 + self.delta
@@ -77,13 +84,17 @@ class environment:
         else:
             self.q_star = np.array(np.random.rand(self.agent.arms))
         self.optimum = np.argmax(self.q_star)
+        self.diff = 2 * self.optimum - np.sum(self.q_star)
 
     # get parameters for rewards, regret, and optimal selection rates
     def get_values(self):
         return (self.rewards, self.regret, self.optimal)
-    
+
     def get_betas(self):
         return self.beta_vals
     
     def get_a_stars(self):
         return self.a_stars
+    
+    def get_entropy(self):
+        return self.entropies
