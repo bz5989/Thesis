@@ -14,7 +14,7 @@ def load_from_disk(horizon):
     Returns:
         indices (dict): returns calculated gittins indice value function
     """
-    with open(f"gittins_{horizon}.json", 'r') as f:
+    with open(f"gittins/gittins_{horizon}.json", 'r') as f:
         content = ujson.loads(f.read())
         ret = {}
         for key in content:
@@ -45,11 +45,11 @@ def load_np_from_disk(horizon):
     Returns:
         indices (dict): returns calculated gittins indice value function
     """
-    arr = np.load(f"gittins_{horizon}.npy")
+    arr = np.load(f"gittins/gittins_{horizon}.npy")
     return arr
 
 def load_given(discount):
-    return np.load(f"gittins_idxs_{discount}.npy")
+    return np.load(f"gittins/gittins_idxs_{discount}.npy")
 
 class model:
     def __init__(self, arms=2, num_steps=50, num_runs=500, stress=False, delta=0.2, 
