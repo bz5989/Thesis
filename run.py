@@ -10,11 +10,11 @@ np.random.seed(seed)
 
 arms = 2
 num_steps = 100
-num_runs = 1
+num_runs = 100
 # epsilons = [0, 0.1, 0.5, 0.9, 1]
-# beta_counts = 3
-# betas = np.logspace(-2,4, beta_counts)
-betas = [1000]
+beta_counts = 5
+betas = np.logspace(0,4, beta_counts)
+# betas = [1000]
 # label, function, [multiplier]
 beta_func_params = [
     # ("1_sq", beta_sq_t),
@@ -31,12 +31,15 @@ beta_func_params = [
     # ("{}".format(1), partial(beta_information_base, mult=1))
 ]
 
-# actually using the parameters 
 
-# print(beta_func_params)
+# AdaBLASTS variation
+# new_model = model(arms, num_steps, num_runs, gittins=False, given=True, 
+#                   BLASTS=True, betas=betas, adaBLASTS=True, beta_func_params=beta_func_params)
 
-new_model = model(arms, num_steps, num_runs, gittins=False, given=True, 
-                  BLASTS=True, betas=betas, adaBLASTS=True, beta_func_params=beta_func_params)
+# Stress tests
+new_model = model(arms, num_steps, num_runs, stress=True, delta=0.2,
+                  gittins=False, given=True, BLASTS=True, betas=betas)
+
 
 new_model.run_all()
 new_model.save_all_params("test.npz")

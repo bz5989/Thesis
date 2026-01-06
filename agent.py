@@ -3,7 +3,7 @@ import math
 from scipy.stats import beta
 
 import jax
-import time
+# import time
 import jax.numpy as jnp
 jax.config.update("jax_enable_x64", True)
 
@@ -63,16 +63,16 @@ blahut_arimoto = jax.jit(blahut_arimoto)
 #                         [[0., 1.],
 #                          [1., 0.]]])  # d(1,0), d(1,1)
 
-source = jnp.array([[0.6, 0.4], [0.8, 0.6], [0.2, 0.8]]) # (n x k)
-opt_guess = jnp.max(source, axis = 1)
-distortion = jnp.array((opt_guess[:, np.newaxis] - source) ** 2)
-# This runs the algorithm for all 100 betas in a single, highly optimized call
-start = time.time()
-optimal_channels = blahut_arimoto(distortion, 2, None)
-# print(optimal_channels)
-# optimal_channels = vectorized_blahut_arimoto(distortion, jnp.array([1, 2, 3]), source)
-# print(optimal_channels)
-print("Done in {} seconds".format(time.time() - start))
+# source = jnp.array([[0.6, 0.4], [0.8, 0.6], [0.2, 0.8]]) # (n x k)
+# opt_guess = jnp.max(source, axis = 1)
+# distortion = jnp.array((opt_guess[:, np.newaxis] - source) ** 2)
+# # This runs the algorithm for all 100 betas in a single, highly optimized call
+# start = time.time()
+# optimal_channels = blahut_arimoto(distortion, 2, None)
+# # print(optimal_channels)
+# # optimal_channels = vectorized_blahut_arimoto(distortion, jnp.array([1, 2, 3]), source)
+# # print(optimal_channels)
+# print("Done in {} seconds".format(time.time() - start))
 
 class Agent:
     def __init__(self, n):
@@ -87,6 +87,7 @@ class Agent:
     def update_beliefs(self):
         pass
     
+# Based on Q (estimated current reward)
 class SimpleAgent(Agent):
     def __init__(self, n, **extras):
         super().__init__(self, n)
@@ -113,6 +114,7 @@ class SimpleAgent(Agent):
         self.select_counts[action] += 1
         self.Q[action] += (reward - self.Q[action]) / self.select_counts[action]
 
+# Classic extension to include confidence bound based on times selected
 class UCBAgent(SimpleAgent):
     def __init__(self, n):
         super().__init__(n)
@@ -133,6 +135,7 @@ class UCBAgent(SimpleAgent):
         self.time_step += 1
         return np.argmax(UCB)
 
+# Based on Beta distribution
 class TSAgent(Agent):
     def __init__(self, n):
         super().__init__(n)
@@ -151,6 +154,7 @@ class TSAgent(Agent):
         else:
             self.Beta[1][action] += 1
 
+# Based on pre-calculated Gittins indices
 class GittinsAgent(TSAgent):
     def __init__(self, n, **extras):
         super().__init__(n)
@@ -169,6 +173,7 @@ class GittinsAgent(TSAgent):
         self.entropy = ent
         return index
 
+# Based on Blahut-Arimoto algorithm with a given beta
 class BLASTSAgent(TSAgent):
     def __init__(self, n, **extras):
         super().__init__(n)
@@ -228,6 +233,7 @@ class BLASTSAgent(TSAgent):
         # q_final = q_prior
         return q_final
 
+# Variation of BLASTS that varies beta using a given function
 class adaBLASTSAgent(BLASTSAgent):
     # extras (varies):
     # if simple: extras = epsilon
