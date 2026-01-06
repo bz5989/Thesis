@@ -1,5 +1,6 @@
 import numpy as np
 from model import model
+from plotter import plotting_model
 from beta_funcs import *
 import random
 
@@ -39,4 +40,6 @@ new_model = model(arms, num_steps, num_runs, gittins=False, given=True,
 
 new_model.run_all()
 new_model.save_all_params("test.npz")
-new_model.plot_all(log2=True, cum=False, ratio=False, plot_beta=False, plot_a_star=False)
+
+plot = plotting_model(location="test.npz")
+plot.plot_all(log2=True, cum=False, ratio=False, plot_beta=True, plot_a_star=True)

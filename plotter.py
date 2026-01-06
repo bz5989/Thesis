@@ -152,6 +152,14 @@ class plotting_model:
 
     # plot all agents
     def plot_all(self, regular=True, log2=False, cum=False, ratio=False, plot_beta=False, plot_a_star=False):
+        """
+            regular (Boolean): Turn on/off regular plot of regret
+            log2 (Boolean): Turn on/off log_2 plot of regret
+            cum (Boolean): Turn on/off plot of cumulative regret
+            ratio (Boolean): Turn on/off plot of ratio of agents to gittins (requires gittins or given to be True)
+            plot_beta (Boolean): Turn on/off plot of beta values (only valid when adaBLASTS and one beta_func)
+            plot_a_star (Boolean): Turn on/off plot of a* values (only valid when adaBLASTS and one beta_func)
+        """
         self.regular = regular
         self.log2 = log2
         self.cum = cum
