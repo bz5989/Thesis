@@ -33,9 +33,29 @@ class plotting_model:
         self.adaBLASTS = bool(params[8])
 
     # plot all agents
+    def plot_all(self, regular=True, log2=False, cum=False, ratio=False, plot_beta=False, plot_a_star=False):
+        """
+            regular (Boolean): Turn on/off regular plot of regret
+            log2 (Boolean): Turn on/off log_2 plot of regret
+            cum (Boolean): Turn on/off plot of cumulative regret
+            ratio (Boolean): Turn on/off plot of ratio of agents to gittins (requires gittins or given to be True)
+            plot_beta (Boolean): Turn on/off plot of beta values (only valid when adaBLASTS and one beta_func)
+            plot_a_star (Boolean): Turn on/off plot of a* values (only valid when adaBLASTS and one beta_func)
+        """
+        self.regular = regular
+        self.log2 = log2
+        self.cum = cum
+        self.ratio = ratio
+        self.plot_beta = plot_beta
+        self.plot_a_star = plot_a_star
+        if self.adaBLASTS == False:
+            self.plot_beta = False
+            self.plot_a_star = False
+        self.plot_all_from_step(0)
+
     def plot_all_from_step(self, step):
         # set the font size
-        plt.rcParams.update({'font.size': 12})
+        plt.rcParams.update({'font.size': 10})
 
         count = 0
         if self.regular:
@@ -53,7 +73,7 @@ class plotting_model:
         if count == 0:
             return
         # print(count)
-        fig, axs = plt.subplots(count, 1, figsize=(8, 9), squeeze=False)
+        fig, axs = plt.subplots(count, 1, figsize=(7, 10), squeeze=False)
         # print(axs)
         axs = [ax[0] for ax in axs]
 
@@ -89,7 +109,7 @@ class plotting_model:
                 axs[g].plot(np.cumsum(np.mean(self.all_regrets[i], axis=0)), label=label)
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Cumulative Average Regret")
-            # axs[1].legend(loc="best")
+            axs[1].legend(loc="best")
 
         if self.ratio and (self.gittins or self.given):
             g += 1
@@ -149,24 +169,3 @@ class plotting_model:
         plt.set_cmap('tab10')
 
         plt.show()
-
-    # plot all agents
-    def plot_all(self, regular=True, log2=False, cum=False, ratio=False, plot_beta=False, plot_a_star=False):
-        """
-            regular (Boolean): Turn on/off regular plot of regret
-            log2 (Boolean): Turn on/off log_2 plot of regret
-            cum (Boolean): Turn on/off plot of cumulative regret
-            ratio (Boolean): Turn on/off plot of ratio of agents to gittins (requires gittins or given to be True)
-            plot_beta (Boolean): Turn on/off plot of beta values (only valid when adaBLASTS and one beta_func)
-            plot_a_star (Boolean): Turn on/off plot of a* values (only valid when adaBLASTS and one beta_func)
-        """
-        self.regular = regular
-        self.log2 = log2
-        self.cum = cum
-        self.ratio = ratio
-        self.plot_beta = plot_beta
-        self.plot_a_star = plot_a_star
-        if self.adaBLASTS == False:
-            self.plot_beta = False
-            self.plot_a_star = False
-        self.plot_all_from_step(0)
