@@ -4,7 +4,7 @@ from plotter import plotting_model
 from beta_funcs import *
 import random
 
-seed = 62
+seed = 67
 random.seed(seed)
 np.random.seed(seed)
 
@@ -12,21 +12,23 @@ arms = 2
 num_steps = 100
 num_runs = 100
 # epsilons = [0, 0.1, 0.5, 0.9, 1]
-beta_counts = 5
-betas = np.logspace(0,4, beta_counts)
-# betas = [1000]
+beta_counts = 6
+# betas = np.logspace(-2,3, beta_counts)
+betas = [10, 100, 1000]
 # label, function, [multiplier]
 beta_func_params = [
     # ("1_sq", beta_sq_t),
     # ("100_linear", beta_linear_t),
     # ("1000_sqrt", beta_sqrt_t),
-    # ("base", beta_information_base),
     # ("v1", beta_information_v1),
+    ("exp", beta_exp_t),
+    # ("neg_exp", beta_information_neg_exp),
     # ("exp", beta_information_exp),
     # ("sq", beta_information_sq)
     # ("scaled_t", beta_information_time_scale),
     # ("scaled_tot2", beta_information_info_sq_scale),
-    ("scaled_tot", beta_information_info_scale),
+    # ("scaled_tot", beta_information_info_scale),
+    # ("base", beta_information_base),
     # ("base_1", beta_information_base),
     # ("{}".format(1), partial(beta_information_base, mult=1))
 ]

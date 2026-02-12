@@ -10,8 +10,8 @@ import numpy as np
 # agent.beta current beta value
 # agent.beta_func (this)
 # agent.time_step
-# agent.information
 
+# Simple time-adaptive BLASTS
 def beta_sqrt_t(agent, orig_beta=1):
     return math.sqrt(agent.time_step) * orig_beta
 
@@ -24,20 +24,36 @@ def beta_sq_t(agent, orig_beta=1000):
 def beta_log_t(agent, orig_beta=1000):
     return math.log(agent.time_step) * orig_beta
 
+def beta_exp_t(agent, orig_beta=100):
+    return math.exp(agent.time_step / 10) * orig_beta
+
+# Information-adaptive BLASTS
+# Using Blahut-Arimoto + entropy to calculate current information
 def beta_information_base(agent, mult=1, eps=1e-8):
     q_end = agent.BLA(agent.lam, agent.inf_samples) # shape = (agent.samples, agent.arms)
     # print(q_end)
     q_ave = np.average(q_end, axis=0)
     curr = entropy(q_ave)
+    # print(curr)
     curr -= np.mean(entropy(q_end, axis=1))
     agent.a_star = curr
     if agent.time_step == 1:
         agent.total = curr
+        # print("Total", agent.total)
     ret = mult * max(agent.total / (curr + eps) - 1, 0)
     # print(curr)
     # print("lambda = {}".format(agent.lam))
     # print(q_end)
     # print("beta = {}".format(ret))
+    return ret
+
+def beta_information_neg_exp(agent, mult=1):
+    q_end = agent.BLA(agent.lam, agent.inf_samples)
+    q_ave = np.average(q_end, axis=0)
+    curr = entropy(q_ave)
+    curr -= np.mean(entropy(q_end, axis=1))
+    agent.a_star = curr
+    ret = mult * np.exp(-curr)
     return ret
 
 def beta_information_time_scale(agent):
