@@ -37,12 +37,14 @@ beta_func_params = [
 #                   BLASTS=True, betas=betas, adaBLASTS=True, beta_func_params=beta_func_params)
 
 # Stress tests
-new_model = model(arms, num_steps, num_runs, stress=True, delta=0.2,
-                  gittins=False, given=True, BLASTS=True, betas=betas)
+new_model = model(arms, num_steps, num_runs, stress=False, delta=0.2,
+                  gittins=False, given=True, BLASTS=True, betas=betas,
+                  adaBLASTS=True, beta_func_params=beta_func_params,
+                  RDTS=False, distortions=[0.1, 0.5, 1.0])
 
 
 new_model.run_all()
 new_model.save_all_params("test.npz")
 
 plot = plotting_model(location="test.npz")
-plot.plot_all(log2=True, cum=False, ratio=False, plot_beta=True, plot_a_star=True)
+plot.plot_all(log2=True, cum=True, ratio=False, plot_beta=False, plot_a_star=False)

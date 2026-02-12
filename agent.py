@@ -1,7 +1,6 @@
 import numpy as np
 import math
 from scipy.stats import beta
-
 import jax
 # import time
 import jax.numpy as jnp
@@ -56,23 +55,6 @@ def blahut_arimoto(distortion, beta, source=None, max_iters=1e4, tolerance=1e-5)
 #  - source -> None (use the same source for all calls)
 vectorized_blahut_arimoto = jax.jit(jax.vmap(blahut_arimoto, in_axes=(None, 0, None)))
 blahut_arimoto = jax.jit(blahut_arimoto)
-# 1. Define the test instance
-# source = jnp.array([[0.25, 0], [0.25, 0]]) # equivalent to samples
-# distortion = jnp.array([[[0., 1.],   # d(0,0), d(0,1)
-#                         [1., 0.]], 
-#                         [[0., 1.],
-#                          [1., 0.]]])  # d(1,0), d(1,1)
-
-# source = jnp.array([[0.6, 0.4], [0.8, 0.6], [0.2, 0.8]]) # (n x k)
-# opt_guess = jnp.max(source, axis = 1)
-# distortion = jnp.array((opt_guess[:, np.newaxis] - source) ** 2)
-# # This runs the algorithm for all 100 betas in a single, highly optimized call
-# start = time.time()
-# optimal_channels = blahut_arimoto(distortion, 2, None)
-# # print(optimal_channels)
-# # optimal_channels = vectorized_blahut_arimoto(distortion, jnp.array([1, 2, 3]), source)
-# # print(optimal_channels)
-# print("Done in {} seconds".format(time.time() - start))
 
 class Agent:
     def __init__(self, n):
@@ -259,3 +241,47 @@ class adaBLASTSAgent(BLASTSAgent):
         self.beta = self.beta_func(self)
         self.time_step += 1
         return super().select_action()
+
+
+#RDTS Attempt
+from cba import cba_rd_algo1, CBAParams
+class RDTSAgent(TSAgent):
+    def __init__(self, n, **extras):
+        super().__init__(n)
+        self.agent_type = 'rdts'
+        self.lam0 = 1.0
+        self.r = None
+        self.num_samples = 100
+        if 'distortion' in extras:
+            self.distortion = extras['distortion']
+
+    def get_distortion(self, inf_samples=None):
+        if inf_samples is not None:
+            num_samples = self.inf_samples
+        else:
+            num_samples = self.num_samples
+        samples = [] # (n x k)
+        for i in range(num_samples):
+            mean_rewards = np.random.beta(self.Beta[0], self.Beta[1]).tolist()
+            samples.append(mean_rewards)
+        opt_guess = np.max(samples, axis = 1)
+        distortion = jnp.array((opt_guess[:, np.newaxis] - samples) ** 2)
+        return distortion
+
+    # needs to be changed/figured out
+    def distortion_distribution(self):
+        p = jnp.ones((self.num_samples,)) / self.num_samples
+        d = self.get_distortion()
+        params = CBAParams(outer_iters=100, newton_iters=20, use_bits=True)
+        _, _, r, w, lam_hist = cba_rd_algo1(p, d, D_target=float(self.distortion), params=params, r0=self.r, lam0=self.lam0)
+        self.lam0 = float(lam_hist[-1])
+        self.r = r
+        # print("R", R)
+        # print("D", D)
+        # print("w", w)
+        return w[0] / w[0].sum()
+
+    def select_action(self):
+        target_dist = self.distortion_distribution()
+        action = np.random.choice(self.arms, p=target_dist)
+        return action

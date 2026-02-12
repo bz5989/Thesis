@@ -32,6 +32,9 @@ class plotting_model:
         self.delta = float(params[7])
         self.adaBLASTS = bool(params[8])
 
+    def print(self, a_star=False):
+        if a_star:
+            print(self.all_a_stars)
     # plot all agents
     def plot_all(self, regular=True, log2=False, cum=False, ratio=False, plot_beta=False, plot_a_star=False):
         """

@@ -1,6 +1,6 @@
 import ujson
 import numpy as np
-from agent import SimpleAgent, UCBAgent, TSAgent, GittinsAgent, BLASTSAgent, adaBLASTSAgent
+from agent import SimpleAgent, UCBAgent, TSAgent, GittinsAgent, BLASTSAgent, adaBLASTSAgent, RDTSAgent
 from environment import environment
 import math
 from tqdm import tqdm
@@ -55,7 +55,8 @@ class model:
                  simple=False, epsilons=[], UCB=False, 
                  TS=False, gittins=False, given=False, 
                  BLASTS=False, adaBLASTS=False, 
-                 betas=[], beta_func_params=[]):
+                 betas=[], beta_func_params=[],
+                 RDTS=False, distortions=[]):
         """
         Initializes an environment for a bandit agent
 
@@ -140,6 +141,12 @@ class model:
                 instances.append(env)
                 labels.append("adaBLASTS = {}".format(label))
                 self.func_labels.append("adaBLASTS = {}".format(label))
+        if RDTS:
+            for distortion in distortions:
+                RDTS_agent = RDTSAgent(arms, distortion=distortion)
+                env = environment(RDTS_agent, num_steps, stress, delta)
+                instances.append(env)
+                labels.append("RDTS = {}".format(distortion))
         self.all_rewards = np.zeros((len(instances), num_runs, num_steps))
         self.all_regrets = np.zeros((len(instances), num_runs, num_steps))
         self.all_optimals = np.zeros((len(instances), num_runs, num_steps))
@@ -163,9 +170,10 @@ class model:
         c = 0
         for i in tqdm(range(len(self.instances))):
             instance = self.instances[i]
-            print(instance.diff)
             for run in tqdm(range(self.num_runs)):
                 instance.reset()
+                # check for stress test values
+                # print(instance.q_star)
                 instance.run()
                 rewards, regret, optimal = instance.get_values()
                 if (instance.agent.agent_type == 'adaBLASTS'):
