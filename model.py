@@ -87,6 +87,7 @@ class model:
         self.delta = delta
         self.given = given
         self.gittins = gittins
+        self.betas = betas
         self.adaBLASTS = adaBLASTS
         self.multiBLASTS = multiBLASTS
         self.multi = multiBLASTS
@@ -160,10 +161,9 @@ class model:
         self.all_rewards = np.zeros((len(instances), num_runs, num_steps))
         self.all_regrets = np.zeros((len(instances), num_runs, num_steps))
         self.all_optimals = np.zeros((len(instances), num_runs, num_steps))
-        if self.multi:
-            self.multi_rewards = np.zeros((len(betas), num_runs, num_steps))
-            self.multi_regrets = np.zeros((len(betas), num_runs, num_steps))
-            self.multi_optimals = np.zeros((len(betas), num_runs, num_steps))
+        self.multi_rewards = np.zeros((len(betas), num_runs, num_steps))
+        self.multi_regrets = np.zeros((len(betas), num_runs, num_steps))
+        self.multi_optimals = np.zeros((len(betas), num_runs, num_steps))
         self.all_a_stars = np.zeros((len(beta_func_params), num_runs, num_steps))
         self.all_betas = np.zeros((len(beta_func_params), num_runs, num_steps))
         self.entropies = np.zeros((num_runs, num_steps))
@@ -175,17 +175,11 @@ class model:
         params = np.array([self.arms, self.gittins, self.given, self.where_gittins, 
                            self.num_steps, self.num_runs, self.stress, self.delta, self.multiBLASTS, self.adaBLASTS])
         
-        if self.multi:
-            np.savez(filename, 
-                 rewards=self.all_rewards, regrets=self.all_regrets, optimals=self.all_optimals, 
-                 a_stars=self.all_a_stars, betas=self.all_betas, entropies=self.entropies,
-                 labels=self.labels, func_labels=self.func_labels, params=params,
-                 multi_rewards=self.multi_rewards, multi_regrets=self.multi_regrets, multi_optimals=self.multi_optimals)
-        else:
-            np.savez(filename, 
-                 rewards=self.all_rewards, regrets=self.all_regrets, optimals=self.all_optimals, 
-                 a_stars=self.all_a_stars, betas=self.all_betas, entropies=self.entropies,
-                 labels=self.labels, func_labels=self.func_labels, params=params)
+        np.savez(filename, 
+                rewards=self.all_rewards, regrets=self.all_regrets, optimals=self.all_optimals, 
+                a_stars=self.all_a_stars, betas=self.all_betas, entropies=self.entropies,
+                labels=self.labels, func_labels=self.func_labels, multi_labels=self.betas, params=params,
+                multi_rewards=self.multi_rewards, multi_regrets=self.multi_regrets, multi_optimals=self.multi_optimals)
 
     # run all agents num_runs times for num_steps
     def run_all(self):
@@ -197,12 +191,13 @@ class model:
                     instance.reset()
                     instance.run()
                     multi_rewards, multi_regret, multi_optimal = instance.get_values()
-                    print(multi_regret)
+                    # print(multi_regret)
                     # each are form [step_count, beta_count]
                     # multi is of form [beta_count, run_count, step_count]
                     self.multi_rewards[:,run,:] = multi_rewards.T
                     self.multi_regrets[:,run,:] = multi_regret.T
                     self.multi_optimals[:,run,:] = multi_optimal.T
+                self.multi_regrets *= self.discount_array()
             else:
                 for run in tqdm(range(self.num_runs)):
                     instance.reset()
@@ -213,14 +208,15 @@ class model:
                     if (instance.agent.agent_type == 'adaBLASTS'):
                         self.all_betas[c][run] = instance.get_betas()
                         self.all_a_stars[c][run] = instance.get_a_stars()
-                    if (instance.agent.agent_type == 'gittins'):
-                        self.entropies[run] = instance.get_entropy()
                     self.all_rewards[i][run] = rewards
                     # if self.labels[i] == 'gittins':
                     #     self.all_regrets[i][run] = regret
                     # else:
                     #     self.all_regrets[i][run] = [v * (self.discount ** i) for (i, v) in enumerate(regret)]
                     self.all_regrets[i][run] = regret
+                    if (instance.agent.agent_type == 'gittins' or instance.agent.agent_type == 'gittins_dilip'):
+                        self.entropies[run] = instance.get_entropy()
+                        # self.all_regrets[i][run] /= self.discount_array()
                     self.all_optimals[i][run] = optimal
                 if (instance.agent.agent_type == 'adaBLASTS'):
                     c += 1

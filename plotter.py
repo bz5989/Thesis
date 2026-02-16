@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+import matplotlib as mpl
 
 class plotting_model:
     def __init__(self, location="model_data.npz"):
@@ -9,6 +10,7 @@ class plotting_model:
         Args: 
             location (str): location of saved model data
         """
+        plt.rcParams.update({"axes.prop_cycle": plt.cycler("color", plt.cm.tab20.colors)})
         self.get_all_params(location)
         
     def get_all_params(self, filename):
@@ -21,6 +23,7 @@ class plotting_model:
         self.entropies = data['entropies']
         self.labels = data['labels']
         self.func_labels = data['func_labels']
+        self.multi_labels = data['multi_labels']
         params = data['params']
         self.arms = int(params[0])
         self.gittins = bool(params[1])
@@ -30,7 +33,12 @@ class plotting_model:
         self.num_runs = int(params[5])
         self.stress = bool(params[6])
         self.delta = float(params[7])
-        self.adaBLASTS = bool(params[8])
+        self.multiBLASTS = bool(params[8])
+        self.adaBLASTS = bool(params[9])
+        if self.multiBLASTS:
+            self.multiRewards = data['multi_rewards']
+            self.multiRegrets = data['multi_regrets']
+            self.multiOptimals = data['multi_optimals']
 
     def print(self, a_star=False):
         if a_star:
@@ -87,7 +95,12 @@ class plotting_model:
             # axs[g].set_xlim(left=step)
             axs[g].grid(True)
             for i, label in enumerate(self.labels):
-                axs[g].plot(np.mean(self.all_regrets[i], axis=0), label=label)
+                if label != "multiBLASTS":
+                    axs[g].plot(np.mean(self.all_regrets[i], axis=0), label=label)
+                else:
+                    # print(self.multiRegrets.shape)
+                    for j in range(self.multiRegrets.shape[0]):
+                        axs[g].plot(np.mean(self.multiRegrets[j], axis=0), label=label + " beta {}".format(self.multi_labels[j]))
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Average Regret")
             axs[g].legend(loc="best")
@@ -98,9 +111,13 @@ class plotting_model:
             # axs[g].set_xlim(left=step)
             axs[g].grid(True)
             for i, label in enumerate(self.labels):
-                axs[g].plot(np.log2(np.mean(self.all_regrets[i], axis=0)), label=label)
+                if label != "multiBLASTS":
+                    axs[g].plot(np.log2(np.mean(self.all_regrets[i], axis=0)), label=label)
+                else:
+                    for j in range(self.multiRegrets.shape[0]):
+                        axs[g].plot(np.log2(np.mean(self.multiRegrets[j], axis=0)), label=label + " beta {}".format(self.multi_labels[j]))
             axs[g].set_xlabel("Steps")
-            axs[g].set_ylabel("Average Regret")
+            axs[g].set_ylabel("Log Average Regret")
             axs[g].legend(loc="best")
 
         if self.cum:
@@ -109,10 +126,14 @@ class plotting_model:
             # axs[g].set_xlim(left=step)
             axs[g].grid(True)
             for i, label in enumerate(self.labels):
-                axs[g].plot(np.cumsum(np.mean(self.all_regrets[i], axis=0)), label=label)
+                if label != "multiBLASTS":
+                    axs[g].plot(np.cumsum(np.mean(self.all_regrets[i], axis=0)), label=label)
+                else:
+                    for j in range(self.multiRegrets.shape[0]):
+                        axs[g].plot(np.cumsum(np.mean(self.multiRegrets[j], axis=0)), label=label + " beta {}".format(self.multi_labels[j]))
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Cumulative Average Regret")
-            axs[1].legend(loc="best")
+            # axs[g].legend(loc="best")
 
         if self.ratio and (self.gittins or self.given):
             g += 1
@@ -122,8 +143,11 @@ class plotting_model:
             axs[g].grid(True)
             gittins = np.mean(self.all_regrets[self.where_gittins], axis=0)
             for i, label in enumerate(self.labels):
-                if i != self.where_gittins:
+                if i != self.where_gittins and label != "multiBLASTS":
                     axs[g].plot(np.mean(self.all_regrets[i], axis=0) / gittins, label=label)
+                elif label == "multiBLASTS":
+                    for j in range(self.multiRegrets.shape[0]):
+                        axs[g].plot(np.mean(self.multiRegrets[j], axis=0) / gittins, label=label + " beta {}".format(self.multi_labels[j]))
     
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Regret Ratio vs. Gittins")
@@ -144,7 +168,7 @@ class plotting_model:
                 # axs[g].fill_between(x = range(0, 100), y1=np.log2(np.mean(self.all_betas[i], axis=0) - np.std(self.all_betas[i], axis=0)), y2=np.log2(np.mean(self.all_betas[i], axis=0) + np.std(self.all_betas[i], axis=0)), label=label)
             # axs[g].plot(np.mean(self.all_betas, axis=0))
             axs[g].set_xlabel("Steps")
-            axs[g].set_ylabel("Beta")
+            axs[g].set_ylabel("Log Beta")
 
             # axs[g].set_yscale('log')
             # axs[g].set_ylim(top=1000)
