@@ -14,15 +14,21 @@ class environment:
         self.agent = agent
         self.stress = stress
         self.num_steps = num_steps
-        self.actions = np.zeros(num_steps)
-        self.rewards = np.zeros(num_steps)
-        self.regret = np.zeros(num_steps)
-        self.optimal = np.zeros(num_steps)
+        if self.agent.multi:
+            self.multi_actions = np.zeros((num_steps, self.agent.beta_counts))
+            self.multi_rewards = np.zeros((num_steps, self.agent.beta_counts))
+            self.multi_regret = np.zeros((num_steps, self.agent.beta_counts))
+            self.multi_optimal = np.zeros((num_steps, self.agent.beta_counts))
+        else:
+            self.actions = np.zeros(num_steps)
+            self.rewards = np.zeros(num_steps)
+            self.regret = np.zeros(num_steps)
+            self.optimal = np.zeros(num_steps)
+            self.beta_vals = np.zeros(num_steps)
+            self.a_stars = np.zeros(num_steps)
+            self.entropies = np.zeros(num_steps)
         self.step = 0
         self.delta = delta
-        self.beta_vals = np.zeros(num_steps)
-        self.a_stars = np.zeros(num_steps)
-        self.entropies = np.zeros(num_steps)
         
         if stress:
             good = 0.5 + delta
@@ -57,22 +63,48 @@ class environment:
         if self.agent.agent_type == 'gittins':
             self.entropies[self.step] = self.agent.entropy
         self.step += 1
+    
+    def multi_run_step(self):
+        actions = self.agent.select_actions()
+        reward = np.zeros(self.agent.beta_counts)
+        for i in range(self.agent.beta_counts):
+            if np.random.rand() < self.q_star[actions[i]]:
+                reward[i] = 1
+        self.agent.update_beliefs(actions, reward)
+        self.multi_actions[self.step] = actions
+        self.multi_rewards[self.step] = reward
+        self.multi_regret[self.step] = [self.q_star[self.optimum] - self.q_star[actions[i]] for i in range(self.agent.beta_counts)]
+        # print(self.multi_regret[self.step])
+        for i in range(self.agent.beta_counts):
+            if actions[i] == self.optimum:
+                self.multi_optimal[self.step][i] = 1
+        self.step += 1
 
     def run(self):
-        for i in range(self.num_steps):
-            self.run_step()
+        if self.agent.multi:
+            for i in range(self.num_steps):
+                self.multi_run_step()
+        else:
+            for i in range(self.num_steps):
+                self.run_step()
         # print(self.regret)
 
     # resets environment (and agent)
     def reset(self):
         self.agent.reset()
-        self.actions = np.zeros(self.num_steps)
-        self.rewards = np.zeros(self.num_steps)
-        self.regret = np.zeros(self.num_steps)
-        self.optimal = np.zeros(self.num_steps)
-        self.beta_vals = np.zeros(self.num_steps)
-        self.a_stars = np.zeros(self.num_steps)
-        self.entropies = np.zeros(self.num_steps)
+        if self.agent.multi:
+            self.multi_actions = np.zeros((self.num_steps, self.agent.beta_counts))
+            self.multi_rewards = np.zeros((self.num_steps, self.agent.beta_counts))
+            self.multi_regret = np.zeros((self.num_steps, self.agent.beta_counts))
+            self.multi_optimal = np.zeros((self.num_steps, self.agent.beta_counts))
+        else:
+            self.actions = np.zeros(self.num_steps)
+            self.rewards = np.zeros(self.num_steps)
+            self.regret = np.zeros(self.num_steps)
+            self.optimal = np.zeros(self.num_steps)
+            self.beta_vals = np.zeros(self.num_steps)
+            self.a_stars = np.zeros(self.num_steps)
+            self.entropies = np.zeros(self.num_steps)
         self.step = 0
         if self.stress:
             good = 0.5 + self.delta
@@ -88,6 +120,8 @@ class environment:
 
     # get parameters for rewards, regret, and optimal selection rates
     def get_values(self):
+        if self.agent.multi:
+            return (self.multi_rewards, self.multi_regret, self.multi_optimal)
         return (self.rewards, self.regret, self.optimal)
 
     def get_betas(self):

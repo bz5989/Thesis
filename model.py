@@ -1,6 +1,6 @@
 import ujson
 import numpy as np
-from agent import SimpleAgent, UCBAgent, TSAgent, GittinsAgent, BLASTSAgent, adaBLASTSAgent, RDTSAgent
+from agent import SimpleAgent, UCBAgent, TSAgent, GittinsAgent, BLASTSAgent, multiBLASTSAgent, adaBLASTSAgent, RDTSAgent
 from environment import environment
 import math
 from tqdm import tqdm
@@ -54,7 +54,7 @@ class model:
     def __init__(self, arms=2, num_steps=50, num_runs=500, stress=False, delta=0.2, 
                  simple=False, epsilons=[], UCB=False, 
                  TS=False, gittins=False, given=False, 
-                 BLASTS=False, adaBLASTS=False, 
+                 BLASTS=False, multiBLASTS=False, adaBLASTS=False,
                  betas=[], beta_func_params=[],
                  RDTS=False, distortions=[]):
         """
@@ -73,6 +73,7 @@ class model:
             gittins (Boolean): Turn on/off gittins-indice agent (self-calculated gittins)
             given (Boolean): Turn on/off gittins-indice agent (Dilip-provided gittins)
             BLASTS (Boolean): Turn on/off BLASTS agent
+            multiBLASTS (Boolean): Turn on/off multiBLASTS agent
             adaBLASTS (Boolean): Turn on/off adaBLASTS agent
             betas (float array): Beta values to run BLASTS with; requires BLASTS to be True
             beta_func_params (function array): Array of function tuples for adaBLASTS agent
@@ -87,8 +88,12 @@ class model:
         self.given = given
         self.gittins = gittins
         self.adaBLASTS = adaBLASTS
+        self.multiBLASTS = multiBLASTS
+        self.multi = multiBLASTS
         instances = []
         labels = []
+        if multiBLASTS:
+            BLASTS = False
         if simple:
             for epsilon in epsilons:
                 simple_agent = SimpleAgent(arms, epsilon=epsilon)
@@ -132,6 +137,11 @@ class model:
                 env = environment(BLASTS_agent, num_steps, stress, delta)
                 instances.append(env)
                 labels.append("beta = {}".format(beta))
+        if multiBLASTS:
+            multiBLASTS_agent = multiBLASTSAgent(arms, betas=betas)
+            env = environment(multiBLASTS_agent, num_steps, stress, delta)
+            instances.append(env)
+            labels.append("multiBLASTS")
         self.func_labels = []
         if self.adaBLASTS:
             for beta_func_param in beta_func_params:
@@ -150,6 +160,10 @@ class model:
         self.all_rewards = np.zeros((len(instances), num_runs, num_steps))
         self.all_regrets = np.zeros((len(instances), num_runs, num_steps))
         self.all_optimals = np.zeros((len(instances), num_runs, num_steps))
+        if self.multi:
+            self.multi_rewards = np.zeros((len(betas), num_runs, num_steps))
+            self.multi_regrets = np.zeros((len(betas), num_runs, num_steps))
+            self.multi_optimals = np.zeros((len(betas), num_runs, num_steps))
         self.all_a_stars = np.zeros((len(beta_func_params), num_runs, num_steps))
         self.all_betas = np.zeros((len(beta_func_params), num_runs, num_steps))
         self.entropies = np.zeros((num_runs, num_steps))
@@ -159,8 +173,16 @@ class model:
 
     def save_all_params(self, filename):
         params = np.array([self.arms, self.gittins, self.given, self.where_gittins, 
-                           self.num_steps, self.num_runs, self.stress, self.delta, self.adaBLASTS])
-        np.savez(filename, 
+                           self.num_steps, self.num_runs, self.stress, self.delta, self.multiBLASTS, self.adaBLASTS])
+        
+        if self.multi:
+            np.savez(filename, 
+                 rewards=self.all_rewards, regrets=self.all_regrets, optimals=self.all_optimals, 
+                 a_stars=self.all_a_stars, betas=self.all_betas, entropies=self.entropies,
+                 labels=self.labels, func_labels=self.func_labels, params=params,
+                 multi_rewards=self.multi_rewards, multi_regrets=self.multi_regrets, multi_optimals=self.multi_optimals)
+        else:
+            np.savez(filename, 
                  rewards=self.all_rewards, regrets=self.all_regrets, optimals=self.all_optimals, 
                  a_stars=self.all_a_stars, betas=self.all_betas, entropies=self.entropies,
                  labels=self.labels, func_labels=self.func_labels, params=params)
@@ -170,26 +192,38 @@ class model:
         c = 0
         for i in tqdm(range(len(self.instances))):
             instance = self.instances[i]
-            for run in tqdm(range(self.num_runs)):
-                instance.reset()
-                # check for stress test values
-                # print(instance.q_star)
-                instance.run()
-                rewards, regret, optimal = instance.get_values()
+            if instance.agent.multi:
+                for run in tqdm(range(self.num_runs)):
+                    instance.reset()
+                    instance.run()
+                    multi_rewards, multi_regret, multi_optimal = instance.get_values()
+                    print(multi_regret)
+                    # each are form [step_count, beta_count]
+                    # multi is of form [beta_count, run_count, step_count]
+                    self.multi_rewards[:,run,:] = multi_rewards.T
+                    self.multi_regrets[:,run,:] = multi_regret.T
+                    self.multi_optimals[:,run,:] = multi_optimal.T
+            else:
+                for run in tqdm(range(self.num_runs)):
+                    instance.reset()
+                    # check for stress test values
+                    # print(instance.q_star)
+                    instance.run()
+                    rewards, regret, optimal = instance.get_values()
+                    if (instance.agent.agent_type == 'adaBLASTS'):
+                        self.all_betas[c][run] = instance.get_betas()
+                        self.all_a_stars[c][run] = instance.get_a_stars()
+                    if (instance.agent.agent_type == 'gittins'):
+                        self.entropies[run] = instance.get_entropy()
+                    self.all_rewards[i][run] = rewards
+                    # if self.labels[i] == 'gittins':
+                    #     self.all_regrets[i][run] = regret
+                    # else:
+                    #     self.all_regrets[i][run] = [v * (self.discount ** i) for (i, v) in enumerate(regret)]
+                    self.all_regrets[i][run] = regret
+                    self.all_optimals[i][run] = optimal
                 if (instance.agent.agent_type == 'adaBLASTS'):
-                    self.all_betas[c][run] = instance.get_betas()
-                    self.all_a_stars[c][run] = instance.get_a_stars()
-                if (instance.agent.agent_type == 'gittins'):
-                    self.entropies[run] = instance.get_entropy()
-                self.all_rewards[i][run] = rewards
-                # if self.labels[i] == 'gittins':
-                #     self.all_regrets[i][run] = regret
-                # else:
-                #     self.all_regrets[i][run] = [v * (self.discount ** i) for (i, v) in enumerate(regret)]
-                self.all_regrets[i][run] = regret
-                self.all_optimals[i][run] = optimal
-            if (instance.agent.agent_type == 'adaBLASTS'):
-                c += 1
+                    c += 1
         # print(self.all_regrets)
         self.all_regrets *= self.discount_array()
 

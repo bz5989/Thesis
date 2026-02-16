@@ -53,12 +53,13 @@ def blahut_arimoto(distortion, beta, source=None, max_iters=1e4, tolerance=1e-5)
 #  - distortion -> None (use the same matrix for all calls)
 #  - beta -> 0 (iterate over the first axis of the betas array)
 #  - source -> None (use the same source for all calls)
-vectorized_blahut_arimoto = jax.jit(jax.vmap(blahut_arimoto, in_axes=(None, 0, None)))
+vectorized_blahut_arimoto = jax.jit(jax.vmap(blahut_arimoto, in_axes=(0, 0, None)))
 blahut_arimoto = jax.jit(blahut_arimoto)
 
 class Agent:
     def __init__(self, n):
         self.arms = n
+        self.multi = False
 
     def reset(self):
         pass
@@ -72,7 +73,7 @@ class Agent:
 # Based on Q (estimated current reward)
 class SimpleAgent(Agent):
     def __init__(self, n, **extras):
-        super().__init__(self, n)
+        super().__init__(n)
         self.agent_type = 'simple'
         self.Q = np.zeros(n)
         self.select_counts = np.zeros(n)
@@ -214,6 +215,68 @@ class BLASTSAgent(TSAgent):
         #         break
         # q_final = q_prior
         return q_final
+    
+class multiBLASTSAgent(Agent):
+    def __init__(self, n, **extras):
+        super().__init__(n)
+        self.agent_type = 'multiBLASTS'
+        self.multi = True
+        self.betas = extras['betas']
+        self.beta_counts = len(self.betas)
+        self.Beta = np.ones((self.beta_counts, 2, self.arms))
+        if 'num_iterations' in extras:
+            self.num_iterations = extras['num_iterations']
+        else:
+            self.num_iterations = 10000
+        if 'max_diff' in extras:
+            self.max_diff = extras['max_diff']
+        else:
+            self.max_diff = 1e-5
+        if 'samples' in extras:
+            self.samples = extras['samples']
+        else:
+            self.samples = 500
+        self.inf_samples = 5000
+    def select_actions(self):
+        q_ends = self.BLA(self.betas)
+        actions = []
+        for i in range(self.beta_counts):
+            choice = int(self.samples * np.random.rand())
+            q_choice = q_ends[i][choice].astype('float64')
+            q_choice /= q_choice.sum()
+            action = np.random.choice(self.arms, p=q_choice)
+            actions.append(action)
+        return actions
+    def BLA(self, lamdas, inf_samples=None):
+        if inf_samples is not None:
+            num_samples = self.inf_samples
+        else:
+            num_samples = self.samples
+        distortions = []
+        for i in range(self.beta_counts):
+            samples = [] # (n x k)
+            for j in range(num_samples):
+                mean_rewards = np.random.beta(self.Beta[i][0], self.Beta[i][1]).tolist()
+                samples.append(mean_rewards)
+            opt_guess = np.max(samples, axis = 1)
+            distortion = jnp.array((opt_guess[:, np.newaxis] - samples) ** 2)
+            distortions.append(distortion)
+        distortions = jnp.array(distortions)
+        lamdas = jnp.array(lamdas)
+        # print("Distortions", distortions.shape)
+        # print("Lamdas", lamdas.shape)
+        q_finals = vectorized_blahut_arimoto(distortions, lamdas, None)
+        return q_finals
+    def reset(self):
+        self.Beta = np.ones((self.beta_counts, 2, self.arms))
+        # self.Beta.fill(.1)
+    def update_beliefs(self, actions, rewards):
+        for i in range(self.beta_counts):
+            if rewards[i] == 1:
+                self.Beta[i][0][actions[i]] += 1
+            else:
+                self.Beta[i][1][actions[i]] += 1
+
 
 # Variation of BLASTS that varies beta using a given function
 class adaBLASTSAgent(BLASTSAgent):

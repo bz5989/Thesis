@@ -10,11 +10,11 @@ np.random.seed(seed)
 
 arms = 2
 num_steps = 100
-num_runs = 100
+num_runs = 10
 # epsilons = [0, 0.1, 0.5, 0.9, 1]
-beta_counts = 6
-# betas = np.logspace(-2,3, beta_counts)
-betas = [10, 100, 1000]
+beta_counts = 5
+betas = np.logspace(-2,3, beta_counts)
+# betas = [10, 100, 1000]
 # label, function, [multiplier]
 beta_func_params = [
     # ("1_sq", beta_sq_t),
@@ -40,7 +40,7 @@ beta_func_params = [
 
 # Stress tests
 new_model = model(arms, num_steps, num_runs, stress=False, delta=0.2,
-                  gittins=False, given=True, BLASTS=True, betas=betas,
+                  gittins=False, given=True, BLASTS=True, multiBLASTS=True, betas=betas,
                   adaBLASTS=True, beta_func_params=beta_func_params,
                   RDTS=False, distortions=[0.1, 0.5, 1.0])
 
