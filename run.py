@@ -1,6 +1,7 @@
 import numpy as np
 from model import model
 from plotter import plotting_model
+from functools import partial
 from beta_funcs import *
 import random
 
@@ -8,27 +9,36 @@ seed = 67
 random.seed(seed)
 np.random.seed(seed)
 
-arms = 2
+arms = 10
 num_steps = 100
-num_runs = 200
+num_runs = 100
 # epsilons = [0, 0.1, 0.5, 0.9, 1]
-beta_counts = 10
-betas = np.logspace(-2,4, beta_counts)
-# betas = [10, 100, 1000]
+beta_counts = 9
+# betas = np.logspace(-4,4, beta_counts)
+betas = [10, 100, 1000]
 # label, function, [multiplier]
 beta_func_params = [
-    # ("1_sq", beta_sq_t),
-    # ("100_linear", beta_linear_t),
-    # ("1000_sqrt", beta_sqrt_t),
+    # ("sq_t(10)", partial(beta_sq_t, orig_beta=10)),
+    # ("sq_t(100)", partial(beta_sq_t, orig_beta=100)),
+    # ("sq_t(1000)", partial(beta_sq_t, orig_beta=1000)),
+    # ("linear_t(10)", partial(beta_linear_t, orig_beta=10)),
+    # ("linear_t(100)", partial(beta_linear_t, orig_beta=100)),
+    # ("linear_t(1000)", partial(beta_linear_t, orig_beta=1000)),
+    # ("sqrt_t(10)", partial(beta_sqrt_t, orig_beta=10)),
+    # ("sqrt_t(100)", partial(beta_sqrt_t, orig_beta=100)),
+    # ("sqrt_t(1000)", partial(beta_sqrt_t, orig_beta=1000)),
+    # ("exp_t(10)", partial(beta_exp_t, orig_beta=10)),
+    # ("exp_t(100)", partial(beta_exp_t, orig_beta=100)),
+    # ("exp_t(1000)", partial(beta_exp_t, orig_beta=1000)),
     # ("v1", beta_information_v1),
-    ("exp", beta_exp_t),
-    # ("neg_exp", beta_information_neg_exp),
-    # ("exp", beta_information_exp),
-    # ("sq", beta_information_sq)
+    ("base", beta_information_base),
+    ("sq", beta_information_sq),
+    ("sqrt", beta_information_sqrt),
+    ("neg_exp", beta_information_neg_exp),
+    ("exp", beta_information_exp),
     # ("scaled_t", beta_information_time_scale),
     # ("scaled_tot2", beta_information_info_sq_scale),
-    # ("scaled_tot", beta_information_info_scale),
-    # ("base", beta_information_base),
+    # ("scaled_tot", beta_information_info_scale)
     # ("base_1", beta_information_base),
     # ("{}".format(1), partial(beta_information_base, mult=1))
 ]
@@ -39,9 +49,9 @@ beta_func_params = [
 #                   BLASTS=True, betas=betas, adaBLASTS=True, beta_func_params=beta_func_params)
 
 # Stress tests
-new_model = model(arms, num_steps, num_runs, stress=False, delta=0.2,
-                  gittins=False, given=True, BLASTS=True, multiBLASTS=True, betas=betas,
-                  adaBLASTS=False, beta_func_params=beta_func_params,
+new_model = model(arms, num_steps, num_runs, stress=False, delta=0.03,
+                  gittins=False, given=True, BLASTS=True, multiBLASTS=False, betas=betas,
+                  adaBLASTS=True, beta_func_params=beta_func_params,
                   RDTS=False, distortions=[0.1, 0.5, 1.0])
 
 

@@ -86,6 +86,11 @@ def beta_information_sq(agent):
     ret = ret ** 2
     return ret
 
+def beta_information_sqrt(agent):
+    ret = beta_information_base(agent, eps=1e-3)
+    ret = np.sqrt(ret)
+    return ret
+
 def beta_unknown_tot(agent):
     prior = agent.lam
     next = prior
