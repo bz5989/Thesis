@@ -35,16 +35,41 @@ class plotting_model:
         self.delta = float(params[7])
         self.multiBLASTS = bool(params[8])
         self.adaBLASTS = bool(params[9])
-        if self.multiBLASTS:
-            self.multiRewards = data['multi_rewards']
-            self.multiRegrets = data['multi_regrets']
-            self.multiOptimals = data['multi_optimals']
+        self.multiRewards = data['multi_rewards']
+        self.multiRegrets = data['multi_regrets']
+        self.multiOptimals = data['multi_optimals']
+
+    def save_all_params(self, filename):
+        params = np.array([self.arms, self.gittins, self.given, self.where_gittins, 
+                           self.num_steps, self.num_runs, self.stress, self.delta, self.multiBLASTS, self.adaBLASTS])
+        
+        np.savez(filename, 
+                rewards=self.all_rewards, regrets=self.all_regrets, optimals=self.all_optimals, 
+                a_stars=self.all_a_stars, betas=self.all_betas, entropies=self.entropies,
+                labels=self.labels, func_labels=self.func_labels, multi_labels=self.multi_labels, params=params,
+                multi_rewards=self.multiRewards, multi_regrets=self.multiRegrets, multi_optimals=self.multiOptimals)
 
     def print(self, a_star=False):
         if a_star:
             print(self.all_a_stars)
     # plot all agents
-    def plot_all(self, regular=True, log2=False, cum=False, ratio=False, plot_beta=False, plot_a_star=False):
+
+    def plot_which(self, which=[], all_multi=True, which_multi=[], start=0, end=100, regular=True, log2=False, cum=False, ratio=False, plot_beta=False, plot_a_star=False):
+        self.regular = regular
+        self.log2 = log2
+        self.cum = cum
+        self.ratio = ratio
+        self.plot_beta = plot_beta
+        self.plot_a_star = plot_a_star
+        if self.adaBLASTS == False:
+            self.plot_beta = False
+            self.plot_a_star = False
+        self.which = which
+        self.all_multi = all_multi
+        self.which_multi = which_multi
+        self.plot_which_within_range(start, end)
+
+    def plot_all(self, start=0, end=100, regular=True, log2=False, cum=False, ratio=False, plot_beta=False, plot_a_star=False):
         """
             regular (Boolean): Turn on/off regular plot of regret
             log2 (Boolean): Turn on/off log_2 plot of regret
@@ -62,9 +87,137 @@ class plotting_model:
         if self.adaBLASTS == False:
             self.plot_beta = False
             self.plot_a_star = False
-        self.plot_all_from_step(0)
+        self.plot_all_within_range(start, end)
 
-    def plot_all_from_step(self, step):
+    def plot_which_within_range(self, start=0, end=100):
+        # set the font size
+        plt.rcParams.update({'font.size': 10})
+
+        count = 0
+        if self.regular:
+            count += 1
+        if self.log2:
+            count += 1
+        if self.cum:
+            count += 1
+        if self.ratio and (self.gittins or self.given):
+            count += 1
+        if self.plot_beta:
+            count += 1
+        if self.plot_a_star:
+            count += 1
+        if count == 0:
+            return
+        # print(count)
+        if count == 1:
+            fig, axs = plt.subplots(1, 1, figsize=(7, 5), squeeze=False)
+        else:
+            fig, axs = plt.subplots(count, 1, figsize=(7, 10), squeeze=False)
+        axs = [ax[0] for ax in axs]
+        for ax in axs:
+            ax.set_xlim(left=start, right=end)
+        g = -1
+        if self.regular:
+            g += 1
+            axs[g].set_title(f"Episodic Regret for {self.arms} bandits")
+            axs[g].grid(True)
+            for i, label in enumerate(self.labels):
+                if not i in self.which:
+                    continue
+                if label != "multiBLASTS":
+                    axs[g].plot(np.mean(self.all_regrets[i], axis=0), label=label)
+                else:
+                    for j in range(self.multiRegrets.shape[0]):
+                        if not self.all_multi and not j in self.which_multi:
+                            continue
+                        axs[g].plot(np.mean(self.multiRegrets[j], axis=0), label=label + " beta {}".format(self.multi_labels[j]))
+            axs[g].set_xlabel("Steps")
+            axs[g].set_ylabel("Average Regret")
+            axs[g].legend(loc="best")
+
+        if self.log2:
+            g += 1
+            axs[g].set_title(f"Log Episodic Regret for {self.arms} bandits")
+            axs[g].grid(True)
+            for i, label in enumerate(self.labels):
+                if not i in self.which:
+                    continue
+                if label != "multiBLASTS":
+                    axs[g].plot(np.log2(np.mean(self.all_regrets[i], axis=0)), label=label)
+                else:
+                    for j in range(self.multiRegrets.shape[0]):
+                        if not self.all_multi and not j in self.which_multi:
+                            continue
+                        axs[g].plot(np.log2(np.mean(self.multiRegrets[j], axis=0)), label=label + " beta {}".format(self.multi_labels[j]))
+            axs[g].set_xlabel("Steps")
+            axs[g].set_ylabel("Log Average Regret")
+            axs[g].legend(loc="best")
+
+        if self.cum:
+            g += 1
+            axs[g].set_title(f"% Cumulative Regret for {self.arms} bandits")
+            axs[g].grid(True)
+            for i, label in enumerate(self.labels):
+                if not i in self.which:
+                    continue
+                if label != "multiBLASTS":
+                    axs[g].plot(np.cumsum(np.mean(self.all_regrets[i], axis=0)), label=label)
+                else:
+                    for j in range(self.multiRegrets.shape[0]):
+                        if not self.all_multi and not j in self.which_multi:
+                            continue
+                        axs[g].plot(np.cumsum(np.mean(self.multiRegrets[j], axis=0)), label=label + " beta {}".format(self.multi_labels[j]))
+            axs[g].set_xlabel("Steps")
+            axs[g].set_ylabel("Cumulative Average Regret")
+
+        # if self.ratio and (self.gittins or self.given):
+        #     g += 1
+        #     # plot the regret ratio relative to gittins in the bottom subplot
+        #     axs[g].set_title(f"% Relative Regret for {self.arms} bandits")
+        #     # axs[2].set_xlim(left=step)
+        #     axs[g].grid(True)
+        #     gittins = np.mean(self.all_regrets[self.where_gittins], axis=0)
+        #     for i, label in enumerate(self.labels):
+        #         if i != self.where_gittins and label != "multiBLASTS":
+        #             axs[g].plot(np.mean(self.all_regrets[i], axis=0) / gittins, label=label)
+        #         elif label == "multiBLASTS":
+        #             for j in range(self.multiRegrets.shape[0]):
+        #                 axs[g].plot(np.mean(self.multiRegrets[j], axis=0) / gittins, label=label + " beta {}".format(self.multi_labels[j]))
+    
+        #     axs[g].set_xlabel("Steps")
+        #     axs[g].set_ylabel("Regret Ratio vs. Gittins")
+        #     axs[g].legend(loc="best")
+
+        # if self.plot_beta:
+        # #     g += 1
+        # #     axs[g].set_title(f"% Plot beta tracker for {self.arms} bandits")
+        # #     axs[g].grid(True)
+        # #     for i, label in enumerate(self.func_labels):
+        # #         axs[g].plot(np.log(np.mean(self.all_betas[i], axis=0)), label=label)
+        # #     axs[g].set_xlabel("Steps")
+        # #     axs[g].set_ylabel("Log Beta")
+        # #     axs[g].legend(loc="best")
+        #     g+=1
+        
+        # if self.plot_a_star:
+        #     g += 1
+        #     axs[g].set_title(f"% Plot a* tracker for {self.arms} bandits")
+        #     axs[g].grid(True)
+        #     for i, label in enumerate(self.func_labels):
+        #         axs[g].plot(np.mean(self.all_a_stars[i], axis=0), label=label)
+        #     if self.gittins or self.given:
+        #         entropies = self.entropies
+        #         axs[g].plot(np.mean(entropies, axis=0), label="Gittins")
+        #     axs[g].set_xlabel("Steps")
+        #     axs[g].set_ylabel("Difference in Entropies")
+        #     axs[g].legend(loc="best")
+
+        # use a color map to distinguish between the lines in the plot
+        plt.set_cmap('tab10')
+
+        plt.show()
+
+    def plot_all_within_range(self, start=0, end=100):
         # set the font size
         plt.rcParams.update({'font.size': 10})
 
@@ -87,6 +240,8 @@ class plotting_model:
         fig, axs = plt.subplots(count, 1, figsize=(7, 10), squeeze=False)
         # print(axs)
         axs = [ax[0] for ax in axs]
+        for ax in axs:
+            ax.set_xlim(left=start, right=end)
 
         g = -1
         if self.regular:
