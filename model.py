@@ -1,6 +1,6 @@
 import ujson
 import numpy as np
-from agent import SimpleAgent, UCBAgent, TSAgent, GittinsAgent, BLASTSAgent, multiBLASTSAgent, adaBLASTSAgent, RDTSAgent
+from agent import SimpleAgent, UCBAgent, TSAgent, GittinsAgent, BLASTSAgent, multiBLASTSAgent, adaBLASTSAgent, multiTargetBLASTSAgent, RDTSAgent
 from environment import environment
 import math
 from tqdm import tqdm
@@ -54,7 +54,7 @@ class model:
     def __init__(self, arms=2, num_steps=50, num_runs=500, stress=False, delta=0.2, 
                  simple=False, epsilons=[], UCB=False, 
                  TS=False, gittins=False, given=False, 
-                 BLASTS=False, multiBLASTS=False, adaBLASTS=False,
+                 BLASTS=False, multiBLASTS=False, adaBLASTS=False, multiTargetBLASTS=False,
                  betas=[], beta_func_params=[],
                  RDTS=False, distortions=[]):
         """
@@ -90,6 +90,7 @@ class model:
         self.betas = betas
         self.adaBLASTS = adaBLASTS
         self.multiBLASTS = multiBLASTS
+        self.multiTargetBLASTS = multiTargetBLASTS
         self.multi = multiBLASTS
         instances = []
         labels = []
@@ -152,6 +153,11 @@ class model:
                 instances.append(env)
                 labels.append("adaBLASTS = {}".format(label))
                 self.func_labels.append("adaBLASTS = {}".format(label))
+        if multiTargetBLASTS:
+            multiTargetBLASTS_agent = multiTargetBLASTSAgent(arms, betas=betas)
+            env = environment(multiTargetBLASTS_agent, num_steps, stress, delta)
+            instances.append(env)
+            labels.append("multiTargetBLASTS")
         if RDTS:
             for distortion in distortions:
                 RDTS_agent = RDTSAgent(arms, distortion=distortion)
@@ -170,16 +176,20 @@ class model:
         self.instances = instances
         self.labels = np.array(labels)
         self.func_labels = np.array(self.func_labels)
+        self.selected_targets = np.ones((self.num_steps, len(self.agent.betas)), dtype=bool)
+        self.log_betas = np.zeros(self.num_steps)
+        self.softmax_entropies = np.zeros(self.num_steps)
 
     def save_all_params(self, filename):
         params = np.array([self.arms, self.gittins, self.given, self.where_gittins, 
-                           self.num_steps, self.num_runs, self.stress, self.delta, self.multiBLASTS, self.adaBLASTS])
+                           self.num_steps, self.num_runs, self.stress, self.delta, self.multiBLASTS, self.multiTargetBLASTS, self.adaBLASTS])
         
         np.savez(filename, 
                 rewards=self.all_rewards, regrets=self.all_regrets, optimals=self.all_optimals, 
                 a_stars=self.all_a_stars, betas=self.all_betas, entropies=self.entropies,
                 labels=self.labels, func_labels=self.func_labels, multi_labels=self.betas, params=params,
-                multi_rewards=self.multi_rewards, multi_regrets=self.multi_regrets, multi_optimals=self.multi_optimals)
+                multi_rewards=self.multi_rewards, multi_regrets=self.multi_regrets, multi_optimals=self.multi_optimals,
+                selected_targets=self.selected_targets, log_betas=self.log_betas, softmax_entropies=self.softmax_entropies)
 
     # run all agents num_runs times for num_steps
     def run_all(self):
@@ -218,6 +228,10 @@ class model:
                         self.entropies[run] = instance.get_entropy()
                         # self.all_regrets[i][run] /= self.discount_array()
                     self.all_optimals[i][run] = optimal
+                    if (instance.agent.agent_type == 'multiTargetBLASTS'):
+                        self.selected_targets = instance.get_selected_targets()
+                        self.log_betas = instance.get_log_betas()
+                        self.softmax_entropies = instance.get_softmax_entropies()
                 if (instance.agent.agent_type == 'adaBLASTS'):
                     c += 1
         # print(self.all_regrets)

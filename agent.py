@@ -1,6 +1,6 @@
 import numpy as np
 import math
-from scipy.stats import beta
+from scipy.stats import beta, entropy
 import jax
 # import time
 import jax.numpy as jnp
@@ -54,6 +54,7 @@ def blahut_arimoto(distortion, beta, source=None, max_iters=1e4, tolerance=1e-5)
 #  - beta -> 0 (iterate over the first axis of the betas array)
 #  - source -> None (use the same source for all calls)
 vectorized_blahut_arimoto = jax.jit(jax.vmap(blahut_arimoto, in_axes=(0, 0, None)))
+multi_target_blahut_arimoto = jax.jit(jax.vmap(blahut_arimoto, in_axes=(None, 0, None)))
 blahut_arimoto = jax.jit(blahut_arimoto)
 
 class Agent:
@@ -277,14 +278,154 @@ class multiBLASTSAgent(Agent):
             else:
                 self.Beta[i][1][actions[i]] += 1
 
+class multiTargetBLASTSAgent(TSAgent):
+    def __init__(self, n, **extras):
+        super().__init__(n)
+        self.agent_type = 'multiTargetBLASTS'
+        self.multi = False
+        self.betas = extras['betas']
+        if 'num_iterations' in extras:
+            self.num_iterations = extras['num_iterations']
+        else:
+            self.num_iterations = 10000
+        if 'max_diff' in extras:
+            self.max_diff = extras['max_diff']
+        else:
+            self.max_diff = 1e-5
+        if 'samples' in extras:
+            self.samples = extras['samples']
+        else:
+            self.samples = 32
+        # find a limiting cutoff
+        if 'cutoff' in extras:
+            self.cutoff = extras['cutoff']
+        else:
+            self.cutoff = 0.01
+        self.valid_positions = jnp.array(range(len(self.betas)))
+        self.softmax_entropy = 0
+        if 'partial' in extras:
+            self.partial = extras['partial']
+        else:
+            self.partial = False 
+        # reducing focuses on a single max, increasing spreads it out
+        if 'temperature' in extras:
+            self.temperature = extras['temperature']
+        else:
+            self.temperature = 1.0
+        if 'range' in extras:
+            self.lower_bound = extras['range'][0]
+            self.upper_bound = extras['range'][1]
+        else:
+            self.lower_bound = 0
+            self.upper_bound = len(self.betas)
+        self.inf_samples = 100
+
+    def BLA(self, lamdas, inf_samples=None):
+        if inf_samples is not None:
+            num_samples = self.inf_samples
+        else:
+            num_samples = self.samples
+        num_samples = self.samples
+        samples = [] # (n x k)
+        for _ in range(num_samples):
+            mean_rewards = np.random.beta(self.Beta[0], self.Beta[1]).tolist()
+            samples.append(mean_rewards)
+        opt_guess = np.max(samples, axis = 1)
+        distortion = jnp.array((opt_guess[:, np.newaxis] - samples) ** 2)
+        q_finals = multi_target_blahut_arimoto(distortion, lamdas, None)
+        return q_finals
+
+    def select_action(self):
+        if self.partial:
+            return self.select_action_partial()
+        else:
+            return self.select_action_full()
+    # big range and set next viable targets
+    # find near-zero threshold beta target (maybe binary search)
+    # check with everything below as well
+    # negate and boltzmann (add temperature) softmax over the range for beta choice distribution
+    def select_action_full(self):
+        # projected remaining information
+        q_end_projected = self.BLA(self.betas, inf_samples=self.inf_samples)
+        rate = jnp.array([entropy(jnp.average(q_end_projected[i], axis=0)) - jnp.mean(entropy(q_end_projected[i], axis=1)) for i in range(len(self.betas))])
+        
+        # remove threshold complete targets
+        self.valid_positions = jnp.where(rate > self.cutoff)
+        items = rate[self.valid_positions]
+        new_lim = self.cutoff
+        while (len(items) == 0):
+            new_lim *= 0.8
+            self.valid_positions = jnp.where(rate > new_lim)
+            items = rate[self.valid_positions]
+        curr = jnp.array(items)
+        self.cutoff *= 0.99
+
+        # take the boltzmann softmax over the negative of the current information
+        curr /= self.temperature
+        softmax = jax.nn.softmax(-curr)
+        self.softmax_entroy = entropy(softmax)
+
+        # store entropy of softmax for plot
+        # store log(number of betas) above threshold for plot
+        # store array of betas that are valid for plot (done)
+
+        # pick a distribution based on the softmax, then sample from it
+        distribution_rv = np.random.choice(len(curr), p=softmax)
+        self.selected_target = self.betas[self.valid_positions][distribution_rv]
+
+        q_end_curr = self.BLA(self.selected_target)
+
+        instance_rv = int(self.samples * np.random.rand())
+        q_choice = q_end_curr[instance_rv].astype('float64')
+        q_choice /= q_choice.sum()
+
+        # print(q_end_curr)
+        # print(q_choice)
+
+        action = np.random.choice(self.arms, p=q_choice)
+        return action
+    
+    # ignore for now
+    def select_action_partial(self):
+        subset = self.betas[self.lower_bound:self.upper_bound]
+        q_end_curr = self.BLA(subset)
+        # projected remaining information
+        q_end_projected = self.BLA(subset, inf_samples=self.inf_samples)
+        intermediate = [entropy(np.average(q_end_projected[i], axis=0)) - np.mean(entropy(q_end_projected[i], axis=1)) for i in range(len(self.betas))]
+        
+        # remove threshold complete targets
+        items = []
+        positions = []
+        new_lim = self.cutoff
+        while (len(items) == 0):
+            for pos, i in enumerate(intermediate):
+                if i > new_lim:
+                    items.append(i)
+                    positions.append(pos)
+            if len(items) == 0:
+                new_lim *= 0.8
+        curr = jnp.array(items)
+        self.cutoff *= 0.99
+
+        # take the boltzmann softmax over the negative of the current information
+        curr /= self.temperature
+        softmax = jax.nn.softmax(-curr)
+
+        # pick a distribution based on the softmax, then sample from it
+        distribution_rv = np.random.choice(len(curr), p=softmax)
+        self.selected_target = self.betas[positions[distribution_rv] + self.lower_bound]
+        instance_rv = int(self.samples * np.random.rand())
+        q_choice = q_end_curr[distribution_rv][instance_rv].astype('float64')
+        q_choice /= q_choice.sum()
+
+        # update subset
+
+        action = np.random.choice(self.arms, p=q_choice)
+        return action
 
 # Variation of BLASTS that varies beta using a given function
 class adaBLASTSAgent(BLASTSAgent):
-    # extras (varies):
-    # if simple: extras = epsilon
-    # if gittins: extras = gittins_indices array
-    # if BLASTS: extras = (num_steps, max_diff, samples, beta)
-    # if adaBLASTS: extras = (num_steps, max_diff, samples, beta_function)
+    # extras = (num_steps, max_diff, samples, beta_function)
     def __init__(self, n, **extras):
         super().__init__(n)
         self.agent_type = 'adaBLASTS'

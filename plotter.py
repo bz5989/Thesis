@@ -38,6 +38,9 @@ class plotting_model:
         self.multiRewards = data['multi_rewards']
         self.multiRegrets = data['multi_regrets']
         self.multiOptimals = data['multi_optimals']
+        self.selected_targets = data['selected_targets']
+        self.log_betas = data['log_betas']
+        self.softmax_entropies = data['softmax_entropies']
 
     def save_all_params(self, filename):
         params = np.array([self.arms, self.gittins, self.given, self.where_gittins, 
@@ -47,7 +50,8 @@ class plotting_model:
                 rewards=self.all_rewards, regrets=self.all_regrets, optimals=self.all_optimals, 
                 a_stars=self.all_a_stars, betas=self.all_betas, entropies=self.entropies,
                 labels=self.labels, func_labels=self.func_labels, multi_labels=self.multi_labels, params=params,
-                multi_rewards=self.multiRewards, multi_regrets=self.multiRegrets, multi_optimals=self.multiOptimals)
+                multi_rewards=self.multiRewards, multi_regrets=self.multiRegrets, multi_optimals=self.multiOptimals,
+                selected_targets=self.selected_targets, log_betas=self.log_betas, softmax_entropies=self.softmax_entropies)
 
     def print(self, a_star=False):
         if a_star:

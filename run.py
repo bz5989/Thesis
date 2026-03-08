@@ -11,11 +11,11 @@ np.random.seed(seed)
 
 arms = 10
 num_steps = 100
-num_runs = 100
+num_runs = 50
 # epsilons = [0, 0.1, 0.5, 0.9, 1]
-beta_counts = 9
-# betas = np.logspace(-4,4, beta_counts)
-betas = [10, 100, 1000]
+beta_counts = 19
+betas = np.logspace(-4,4, beta_counts)
+# betas = [10, 100, 1000]
 # label, function, [multiplier]
 beta_func_params = [
     # ("sq_t(10)", partial(beta_sq_t, orig_beta=10)),
@@ -31,11 +31,11 @@ beta_func_params = [
     # ("exp_t(100)", partial(beta_exp_t, orig_beta=100)),
     # ("exp_t(1000)", partial(beta_exp_t, orig_beta=1000)),
     # ("v1", beta_information_v1),
-    ("base", beta_information_base),
-    ("sq", beta_information_sq),
-    ("sqrt", beta_information_sqrt),
-    ("neg_exp", beta_information_neg_exp),
-    ("exp", beta_information_exp),
+    # ("base", beta_information_base),
+    # ("sq", beta_information_sq),
+    # ("sqrt", beta_information_sqrt),
+    # ("neg_exp", beta_information_neg_exp),
+    # ("exp", beta_information_exp),
     # ("scaled_t", beta_information_time_scale),
     # ("scaled_tot2", beta_information_info_sq_scale),
     # ("scaled_tot", beta_information_info_scale)
@@ -50,9 +50,12 @@ beta_func_params = [
 
 # Stress tests
 new_model = model(arms, num_steps, num_runs, stress=False, delta=0.03,
-                  gittins=False, given=True, BLASTS=True, multiBLASTS=False, betas=betas,
-                  adaBLASTS=True, beta_func_params=beta_func_params,
+                  gittins=False, given=True, BLASTS=False, multiBLASTS=False, multiTargetBLASTS=True, betas=betas,
+                  adaBLASTS=False, beta_func_params=beta_func_params,
                   RDTS=False, distortions=[0.1, 0.5, 1.0])
+
+
+# run individually for each of the beta values (and store them into respective parameters)
 
 
 new_model.run_all()

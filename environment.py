@@ -27,6 +27,9 @@ class environment:
             self.beta_vals = np.zeros(num_steps)
             self.a_stars = np.zeros(num_steps)
             self.entropies = np.zeros(num_steps)
+            self.selected_targets = np.ones((self.num_steps, len(self.agent.betas)), dtype=bool)
+            self.log_betas = np.zeros(self.num_steps)
+            self.softmax_entropies = np.zeros(self.num_steps)
         self.step = 0
         self.delta = delta
         
@@ -62,6 +65,10 @@ class environment:
             self.a_stars[self.step] = self.agent.a_star
         if self.agent.agent_type == 'gittins':
             self.entropies[self.step] = self.agent.entropy
+        if self.agent.agent_type == 'multiTargetBLASTS':
+            self.selected_targets[self.step] = self.agent.valid_positions
+            self.log_betas[self.step] = np.log(np.count_nonzero(self.agent.valid_positions))
+            self.softmax_entropies[self.step] = self.agent.softmax_entropy
         self.step += 1
     
     def multi_run_step(self):
@@ -105,6 +112,7 @@ class environment:
             self.beta_vals = np.zeros(self.num_steps)
             self.a_stars = np.zeros(self.num_steps)
             self.entropies = np.zeros(self.num_steps)
+            self.selected_targets = np.ones((self.num_steps, len(self.agent.betas)), dtype=bool)
         self.step = 0
         if self.stress:
             good = 0.5 + self.delta
@@ -132,3 +140,6 @@ class environment:
     
     def get_entropy(self):
         return self.entropies
+    
+    def get_selected_targets(self):
+        return self.selected_targets
