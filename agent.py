@@ -347,23 +347,26 @@ class multiTargetBLASTSAgent(TSAgent):
     def select_action_full(self):
         # projected remaining information
         q_end_projected = self.BLA(self.betas, inf_samples=self.inf_samples)
-        rate = jnp.array([entropy(jnp.average(q_end_projected[i], axis=0)) - jnp.mean(entropy(q_end_projected[i], axis=1)) for i in range(len(self.betas))])
+        self.rate = jnp.array([entropy(jnp.average(q_end_projected[i], axis=0)) - jnp.mean(entropy(q_end_projected[i], axis=1)) for i in range(len(self.betas))])
         
         # remove threshold complete targets
-        self.valid_positions = jnp.where(rate > self.cutoff)
-        items = rate[self.valid_positions]
+        self.valid_positions = jnp.where(self.rate > self.cutoff, True, False)
+        items = self.rate[self.valid_positions]
         new_lim = self.cutoff
         while (len(items) == 0):
             new_lim *= 0.8
-            self.valid_positions = jnp.where(rate > new_lim)
-            items = rate[self.valid_positions]
+            self.valid_positions = jnp.where(self.rate > new_lim, True, False)
+            items = self.rate[self.valid_positions]
         curr = jnp.array(items)
         self.cutoff *= 0.99
+
+        # print(self.valid_positions)
+        # print(items)
 
         # take the boltzmann softmax over the negative of the current information
         curr /= self.temperature
         softmax = jax.nn.softmax(-curr)
-        self.softmax_entroy = entropy(softmax)
+        self.softmax_entropy = entropy(softmax)
 
         # store entropy of softmax for plot
         # store log(number of betas) above threshold for plot
@@ -371,12 +374,12 @@ class multiTargetBLASTSAgent(TSAgent):
 
         # pick a distribution based on the softmax, then sample from it
         distribution_rv = np.random.choice(len(curr), p=softmax)
-        self.selected_target = self.betas[self.valid_positions][distribution_rv]
-
-        q_end_curr = self.BLA(self.selected_target)
+        self.target = self.betas[self.valid_positions][distribution_rv]
+        self.chosen_target = self.valid_positions[distribution_rv]
+        q_end_curr = self.BLA(jnp.expand_dims(self.target, 0))
 
         instance_rv = int(self.samples * np.random.rand())
-        q_choice = q_end_curr[instance_rv].astype('float64')
+        q_choice = q_end_curr[instance_rv].astype('float64')[0]
         q_choice /= q_choice.sum()
 
         # print(q_end_curr)

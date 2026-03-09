@@ -27,9 +27,13 @@ class environment:
             self.beta_vals = np.zeros(num_steps)
             self.a_stars = np.zeros(num_steps)
             self.entropies = np.zeros(num_steps)
-            self.selected_targets = np.ones((self.num_steps, len(self.agent.betas)), dtype=bool)
-            self.log_betas = np.zeros(self.num_steps)
-            self.softmax_entropies = np.zeros(self.num_steps)
+            self.selected_targets = np.ones((num_steps, 1), dtype=bool)
+            if self.agent.agent_type == 'multiTargetBLASTS':
+                self.selected_targets = np.ones((num_steps, len(self.agent.betas)), dtype=bool)
+                self.rates = np.zeros((num_steps, len(self.agent.betas)))
+            self.log_betas = np.zeros(num_steps)
+            self.softmax_entropies = np.zeros(num_steps)
+            self.chosen_targets = np.zeros(num_steps)
         self.step = 0
         self.delta = delta
         
@@ -66,9 +70,12 @@ class environment:
         if self.agent.agent_type == 'gittins':
             self.entropies[self.step] = self.agent.entropy
         if self.agent.agent_type == 'multiTargetBLASTS':
+            # print(self.agent.valid_positions)
             self.selected_targets[self.step] = self.agent.valid_positions
+            self.rates[self.step] = self.agent.rate
             self.log_betas[self.step] = np.log(np.count_nonzero(self.agent.valid_positions))
             self.softmax_entropies[self.step] = self.agent.softmax_entropy
+            self.chosen_targets[self.step] = self.agent.chosen_target
         self.step += 1
     
     def multi_run_step(self):
@@ -112,7 +119,12 @@ class environment:
             self.beta_vals = np.zeros(self.num_steps)
             self.a_stars = np.zeros(self.num_steps)
             self.entropies = np.zeros(self.num_steps)
-            self.selected_targets = np.ones((self.num_steps, len(self.agent.betas)), dtype=bool)
+            if self.agent.agent_type == 'multiTargetBLASTS':
+                self.selected_targets = np.ones((self.num_steps, len(self.agent.betas)), dtype=bool)
+                self.rates = np.zeros((self.num_steps, len(self.agent.betas)))
+            self.log_betas = np.zeros(self.num_steps)
+            self.softmax_entropies = np.zeros(self.num_steps)
+            self.chosen_targets = np.zeros(self.num_steps)
         self.step = 0
         if self.stress:
             good = 0.5 + self.delta
@@ -143,3 +155,12 @@ class environment:
     
     def get_selected_targets(self):
         return self.selected_targets
+    
+    def get_softmax_entropies(self):
+        return self.softmax_entropies
+    
+    def get_rates(self):
+        return self.rates
+    
+    def get_chosen_targets(self):
+        return self.chosen_targets

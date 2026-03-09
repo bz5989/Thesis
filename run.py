@@ -14,7 +14,7 @@ num_steps = 100
 num_runs = 50
 # epsilons = [0, 0.1, 0.5, 0.9, 1]
 beta_counts = 19
-betas = np.logspace(-4,4, beta_counts)
+betas = np.logspace(-2,6, beta_counts)
 # betas = [10, 100, 1000]
 # label, function, [multiplier]
 beta_func_params = [
