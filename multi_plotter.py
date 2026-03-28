@@ -10,9 +10,10 @@ np.random.seed(seed)
 
 arms = 10
 num_steps = 100
-num_runs = 50
-beta_counts = 19
-betas = np.logspace(-2,6, beta_counts)
+num_runs = 1
+beta_counts = 17
+# betas = np.logspace(0,4, beta_counts)
+betas = np.array([1, 10, 100, 1000])
 # betas = [10, 100, 1000]
 beta_func_params = []
 
@@ -20,14 +21,15 @@ beta_func_params = []
 new_model = model(arms, num_steps, num_runs,
                   gittins=False, given=True, 
                   BLASTS=False, multiBLASTS=False, 
-                  multiTargetBLASTS=True, betas=betas)
+                  multiTargetBLASTS=True, betas=betas,
+                  cutoff=1e-3, temperature=10000000000000000)
 
 
 # run individually for each of the beta values (and store them into respective parameters)
 
 
 new_model.run_all()
-new_model.save_all_params("test.npz")
+new_model.save_all_params("test_plotter.npz")
 
-plot = plotting_model(location="test.npz")
-plot.plot_multi_target(log2=True, start=0, end=100, regular=False, log_beta=True, softmax=True, selected=True)
+plot = plotting_model(location="test_plotter.npz")
+plot.plot_multi_target(log2=True, start=0, end=100, cum=True, regular=False, log_beta=False, softmax=False, selected=True)

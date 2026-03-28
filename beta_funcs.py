@@ -11,6 +11,12 @@ import numpy as np
 # agent.beta_func (this)
 # agent.time_step
 
+def specificed_beta(agent, mult=1):
+    if agent.time_step <= 70:
+        return agent.time_step
+    else:
+        return 2 * agent.time_step
+
 # Simple time-adaptive BLASTS
 def beta_sqrt_t(agent, orig_beta=1):
     return math.sqrt(agent.time_step) * orig_beta

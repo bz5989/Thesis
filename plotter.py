@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 import matplotlib as mpl
 
 class plotting_model:
-    def __init__(self, location="model_data.npz"):
+    def __init__(self, location="model_data.npz", use_prior_BLASTS=False):
         """
         Initializes an environment for a bandit agent
 
@@ -12,7 +12,17 @@ class plotting_model:
         """
         plt.rcParams.update({"axes.prop_cycle": plt.cycler("color", plt.cm.tab20.colors)})
         self.get_all_params(location)
-        
+        if use_prior_BLASTS:
+            self.use_priors = True
+            self.calculate_simplified_priors()
+        else:
+            self.use_priors = False
+
+    def calculate_simplified_priors(self):
+        data = np.load("10_arm_1_10_100_1000_BLASTS.npz", allow_pickle=True)
+        self.prior_regret = np.mean(data['regrets'], axis=1)
+        self.prior_labels = data['labels']
+
     def get_all_params(self, filename):
         data = np.load(filename, allow_pickle=True)
         self.all_rewards = data['rewards']
@@ -38,10 +48,18 @@ class plotting_model:
         self.multiRewards = data['multi_rewards']
         self.multiRegrets = data['multi_regrets']
         self.multiOptimals = data['multi_optimals']
-        self.selected_targets = data['selected_targets']
-        self.rates = data['rates']
-        self.log_betas = data['log_betas']
-        self.softmax_entropies = data['softmax_entropies']
+        if data['selected_targets'] is not None:
+            self.selected_targets = data['selected_targets']
+            self.chosen_targets = data['chosen_targets']
+            self.rates = data['rates']
+            self.log_betas = data['log_betas']
+            self.softmax_entropies = data['softmax_entropies']
+        else:
+            self.selected_targets = None
+            self.chosen_targets = None
+            self.rates = None
+            self.log_betas = None
+            self.softmax_entropies = None
 
     def save_all_params(self, filename):
         params = np.array([self.arms, self.gittins, self.given, self.where_gittins, 
@@ -52,7 +70,7 @@ class plotting_model:
                 a_stars=self.all_a_stars, betas=self.all_betas, entropies=self.entropies,
                 labels=self.labels, func_labels=self.func_labels, multi_labels=self.multi_labels, params=params,
                 multi_rewards=self.multiRewards, multi_regrets=self.multiRegrets, multi_optimals=self.multiOptimals,
-                selected_targets=self.selected_targets, rates=self.rates,
+                selected_targets=self.selected_targets, chosen_targets=self.chosen_targets, rates=self.rates,
                 log_betas=self.log_betas, softmax_entropies=self.softmax_entropies)
 
     def print(self, a_star=False):
@@ -60,13 +78,15 @@ class plotting_model:
             print(self.all_a_stars)
     # plot all agents
 
-    def plot_multi_target(self, start=0, end=100, regular=True, log2=False, cum=False, log_beta=False, softmax=False, selected=False):
+    def plot_multi_target(self, start=0, end=100, regular=True, log2=False, cum=False, 
+                          log_beta=False, softmax=False, selected=False, chosen=False):
         self.regular = regular
         self.log2 = log2
         self.cum = cum
         self.log_beta = log_beta
         self.softmax = softmax
         self.selected = selected
+        self.chosen = chosen
         # set the font size
         plt.rcParams.update({'font.size': 10})
 
@@ -83,11 +103,16 @@ class plotting_model:
             count += 1
         if self.selected:
             count += 1
-
-        # print(self.multi_labels)
+        if self.chosen:
+            count += 1
+        print(self.labels)
+        # print([(i, label) for i, label in enumerate(self.multi_labels)])
         # print(self.selected_targets.shape)
-        print(self.selected_targets[0,:,5])
-        print(self.rates[0,:,5])
+        # average_usage = [[np.mean(self.selected_targets[i,:,j]) for i in range(self.selected_targets.shape[0])] for j in range(self.selected_targets.shape[2])]
+        # print(len(average_usage), len(average_usage[0]))
+        # print(average_usage)
+        # print(self.selected_targets[2,:,0])
+        # print(self.rates[49,:,0])
         if count == 0:
             return
         if count == 1:
@@ -104,28 +129,37 @@ class plotting_model:
             axs[g].grid(True)
             for i, label in enumerate(self.labels):
                 axs[g].plot(np.mean(self.all_regrets[i], axis=0), label=label)
+            if self.use_priors:
+                for i, label in enumerate(self.prior_labels):
+                    axs[g].plot(self.prior_regret[i], label=label + " Prior", linestyle='dashed')
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Average Regret")
             axs[g].legend(loc="best")
-            fig.legend(loc="outside right")
+            # fig.legend(loc="outside right")
 
         if self.log2:
             g += 1
             axs[g].set_title(f"Log Episodic Regret for {self.arms} bandits")
             axs[g].grid(True)
             for i, label in enumerate(self.labels):
-                axs[g].plot(np.mean(self.all_regrets[i], axis=0), label=label)
+                axs[g].plot(np.log2(np.mean(self.all_regrets[i], axis=0)), label=label)
+            if self.use_priors:
+                for i, label in enumerate(self.prior_labels):
+                    axs[g].plot(np.log2(self.prior_regret[i]), label=label, linestyle='dashed')
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Log Average Regret")
             axs[g].legend(loc="best")
-            fig.legend(loc="outside right")
+            # fig.legend(loc="outside right")
 
         if self.cum:
             g += 1
-            axs[g].set_title(f"% Cumulative Regret for {self.arms} bandits")
+            axs[g].set_title(f"% Cumulative DiscountedRegret for {self.arms} bandits")
             axs[g].grid(True)
             for i, label in enumerate(self.labels):
                 axs[g].plot(np.cumsum(np.mean(self.all_regrets[i], axis=0)), label=label)
+            if self.use_priors:
+                for i, label in enumerate(self.prior_labels):
+                    axs[g].plot(np.cumsum(self.prior_regret[i]), label=label, linestyle='dashed')
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Cumulative Average Regret")
             fig.legend(loc="outside right")
@@ -138,7 +172,7 @@ class plotting_model:
             axs[g].plot(np.mean(self.log_betas, axis=0))
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Log Beta Count")
-            fig.legend(loc="outside right")
+            # fig.legend(loc="outside right")
 
         if self.softmax:
             g += 1
@@ -147,17 +181,28 @@ class plotting_model:
             axs[g].plot(np.mean(self.softmax_entropies, axis=0))
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Softmax Entropy")
-            fig.legend(loc="outside right")
+            # fig.legend(loc="outside right")
         
         if self.selected:
             g += 1
             axs[g].set_title(f"Selected Targets for {self.arms} bandits")
             axs[g].grid(True)
             for i in range(self.selected_targets.shape[2]):
-                axs[g].plot(np.mean(self.selected_targets[:,:,i], axis=0), label="Target {}".format(i))
+                axs[g].plot(np.mean(self.selected_targets[:,:,i], axis=0), label="Target = {}".format(self.multi_labels[i]))
             axs[g].set_xlabel("Steps")
             axs[g].set_ylabel("Selected Targets")
             fig.legend(loc="outside right")
+        
+        # print(self.chosen_targets.shape)
+        if self.chosen:
+            g += 1
+            axs[g].set_title(f"Chosen Targets for {self.arms} bandits")
+            axs[g].grid(True)
+            axs[g].plot(self.chosen_targets[5])
+            # axs[g].plot(np.mean(self.chosen_targets, axis=0))
+            axs[g].set_xlabel("Steps")
+            axs[g].set_ylabel("Chosen Target")
+            # fig.legend(loc="outside right")
         
         plt.set_cmap('tab10')
         plt.show()

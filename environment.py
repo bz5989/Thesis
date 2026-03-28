@@ -30,10 +30,13 @@ class environment:
             self.selected_targets = np.ones((num_steps, 1), dtype=bool)
             if self.agent.agent_type == 'multiTargetBLASTS':
                 self.selected_targets = np.ones((num_steps, len(self.agent.betas)), dtype=bool)
+                self.softmax_values = np.zeros((num_steps, len(self.agent.betas)))
                 self.rates = np.zeros((num_steps, len(self.agent.betas)))
             self.log_betas = np.zeros(num_steps)
             self.softmax_entropies = np.zeros(num_steps)
             self.chosen_targets = np.zeros(num_steps)
+            self.TS_counter = np.zeros(num_steps)
+
         self.step = 0
         self.delta = delta
         
@@ -76,6 +79,9 @@ class environment:
             self.log_betas[self.step] = np.log(np.count_nonzero(self.agent.valid_positions))
             self.softmax_entropies[self.step] = self.agent.softmax_entropy
             self.chosen_targets[self.step] = self.agent.chosen_target
+            # print('\n',self.chosen_targets[self.step],'\n')
+            self.softmax_values[self.step][self.agent.valid_positions] = self.agent.softmax_values
+            self.TS_counter[self.step] = self.agent.TS_counter
         self.step += 1
     
     def multi_run_step(self):
@@ -121,10 +127,13 @@ class environment:
             self.entropies = np.zeros(self.num_steps)
             if self.agent.agent_type == 'multiTargetBLASTS':
                 self.selected_targets = np.ones((self.num_steps, len(self.agent.betas)), dtype=bool)
+                self.softmax_values = np.zeros((self.num_steps, len(self.agent.betas)))
                 self.rates = np.zeros((self.num_steps, len(self.agent.betas)))
             self.log_betas = np.zeros(self.num_steps)
             self.softmax_entropies = np.zeros(self.num_steps)
             self.chosen_targets = np.zeros(self.num_steps)
+            self.TS_counter = np.zeros(self.num_steps)
+
         self.step = 0
         if self.stress:
             good = 0.5 + self.delta
@@ -159,8 +168,14 @@ class environment:
     def get_softmax_entropies(self):
         return self.softmax_entropies
     
+    def get_softmax_values(self):
+        return self.softmax_values
+    
     def get_rates(self):
         return self.rates
     
     def get_chosen_targets(self):
         return self.chosen_targets
+    
+    def get_TS_counter(self):
+        return self.TS_counter
