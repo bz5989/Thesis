@@ -28,7 +28,7 @@ for temperature in temperatures:
                     multiTargetBLASTS=True, betas=betas,
                     cutoff=1e-3, temperature=temperature)
     new_model.run_all()
-    new_model.save_all_params(f"1000_run_TS_criteria_multi_target_temperature_{temperature}.npz")
+    new_model.save_all_params(f"TS_5_multi_target_temperature_{temperature}.npz")
 
 # plot = plotting_model(location="test_plotter.npz")
 # plot.plot_multi_target(log2=True, start=0, end=100, cum=True, regular=False, log_beta=False, softmax=False, selected=True)

@@ -46,7 +46,7 @@ def beta_information_base(agent, mult=1, eps=1e-8):
     if agent.time_step == 1:
         agent.total = curr
         # print("Total", agent.total)
-    ret = mult * max(agent.total / (curr + eps) - 1, 0)
+    ret = mult * max(agent.total / (agent.total - curr + eps) - 1, 0)
     # print(curr)
     # print("lambda = {}".format(agent.lam))
     # print(q_end)

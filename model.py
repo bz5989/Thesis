@@ -56,7 +56,7 @@ class model:
                  TS=False, gittins=False, given=False, 
                  BLASTS=False, multiBLASTS=False, adaBLASTS=False, 
                  multiTargetBLASTS=False, cutoff=0.01, temperature=1,
-                 betas=[], beta_func_params=[],
+                 betas=[], beta_len=0,beta_func_params=[],
                  RDTS=False, distortions=[]):
         """
         Initializes an environment for a bandit agent
@@ -90,6 +90,7 @@ class model:
         self.gittins = gittins
         self.where_gittins = 0
         self.betas = betas
+        self.beta_len = beta_len
         self.adaBLASTS = adaBLASTS
         self.multiBLASTS = multiBLASTS
         self.multiTargetBLASTS = multiTargetBLASTS
@@ -156,10 +157,18 @@ class model:
                 labels.append("adaBLASTS = {}".format(label))
                 self.func_labels.append("adaBLASTS = {}".format(label))
         if multiTargetBLASTS:
-            multiTargetBLASTS_agent = multiTargetBLASTSAgent(arms, betas=betas, cutoff=cutoff, temperature=temperature)
-            env = environment(multiTargetBLASTS_agent, num_steps, stress, delta)
-            instances.append(env)
-            labels.append("multiTargetBLASTS")
+            if betas == [] and beta_len > 0:
+                multiTargetBLASTS_agent = multiTargetBLASTSAgent(arms, beta_len=beta_len, cutoff=cutoff, temperature=temperature)
+                betas = multiTargetBLASTS_agent.betas
+                env = environment(multiTargetBLASTS_agent, num_steps, stress, delta)
+                instances.append(env)
+                labels.append("multiTargetBLASTS, len={}".format(beta_len))
+            else:
+                beta_len = len(betas)
+                multiTargetBLASTS_agent = multiTargetBLASTSAgent(arms, betas=betas, cutoff=cutoff, temperature=temperature)
+                env = environment(multiTargetBLASTS_agent, num_steps, stress, delta)
+                instances.append(env)
+                labels.append("multiTargetBLASTS")
         if RDTS:
             for distortion in distortions:
                 RDTS_agent = RDTSAgent(arms, distortion=distortion)

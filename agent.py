@@ -109,7 +109,7 @@ class UCBAgent(SimpleAgent):
         self.time_step = 0
     def select_action(self):
         UCB = np.zeros(self.arms)
-        UCB.fill(math.sqrt(self.time_step))
+        UCB.fill(2 * math.sqrt(math.log(self.time_step)))
         for i in range(self.arms):
             if self.select_counts[i] > 0:
                 UCB[i] /= math.sqrt(self.select_counts[i])
@@ -283,49 +283,69 @@ class multiTargetBLASTSAgent(TSAgent):
         super().__init__(n)
         self.agent_type = 'multiTargetBLASTS'
         self.multi = False
+
         self.TS_counter = 0
-        self.betas = extras['betas']
+        self.valid_positions = jnp.array([0])
+        self.softmax_entropy = 0
         # print(extras['cutoff'])
+        self.num_iterations = 10000
+        self.max_diff = 1e-5
+        self.samples = 32
+        self.orig_cutoff = 0.001
+        self.cutoff = 0.001
+        self.partial = False
+        self.temperature = 1.0
+        # for partial search
+        # self.lower_bound = 0
+        # self.upper_bound = len(self.betas)
+        self.inf_samples = 128
+        self.inf_beta = 1e9
+        self.TS_limit = 5
+
+        if 'betas' in extras:
+            self.betas = extras['betas']
+        elif 'beta_len' in extras:
+            beta_len = extras['beta_len']
+            k = self.find_starting_beta()
+            self.betas = np.logspace(k, k + beta_len / 3, beta_len)
+
+
         if 'num_iterations' in extras:
             self.num_iterations = extras['num_iterations']
-        else:
-            self.num_iterations = 10000
         if 'max_diff' in extras:
             self.max_diff = extras['max_diff']
-        else:
-            self.max_diff = 1e-5
         if 'samples' in extras:
             self.samples = extras['samples']
-        else:
-            self.samples = 32
         # find a limiting cutoff
         if 'cutoff' in extras:
             self.orig_cutoff = extras['cutoff']
             self.cutoff = self.orig_cutoff
-        else:
-            self.cutoff = 0.001
-        self.valid_positions = jnp.array(range(len(self.betas)))
-        self.softmax_entropy = 0
         if 'partial' in extras:
             self.partial = extras['partial']
-        else:
-            self.partial = False 
         # reducing focuses on a single max, increasing spreads it out
         if 'temperature' in extras:
             self.temperature = extras['temperature']
-        else:
-            self.temperature = 1.0
         if 'range' in extras:
             self.lower_bound = extras['range'][0]
             self.upper_bound = extras['range'][1]
-        else:
-            self.lower_bound = 0
-            self.upper_bound = len(self.betas)
-        self.inf_samples = 128
+        if 'ts_limit' in extras:
+            self.TS_limit = extras['ts_limit']
 
-    def BLA(self, lamdas, inf_samples=None):
+    def find_starting_beta(self):
+        min_valid = 1e5
+        for _ in range(3):
+            betas = np.logspace(-5, 5, 21)
+            q_end_projected = self.BLA(betas, inf_samples=self.inf_samples)
+            rate = jnp.array([entropy(jnp.average(q_end_projected[i], axis=0)) - jnp.mean(entropy(q_end_projected[i], axis=1)) for i in range(len(betas))])
+            valid_position = jnp.where(rate > self.cutoff)
+            # print(valid_position)
+            min_valid = min(min_valid, betas[valid_position][0])
+        print(min_valid)
+        return min_valid
+
+    def BLA(self, lambdas, inf_samples=None):
         if inf_samples is not None:
-            num_samples = self.inf_samples
+            num_samples = inf_samples
         else:
             num_samples = self.samples
         num_samples = self.samples
@@ -335,7 +355,7 @@ class multiTargetBLASTSAgent(TSAgent):
             samples.append(mean_rewards)
         opt_guess = np.max(samples, axis = 1)
         distortion = jnp.array((opt_guess[:, np.newaxis] - samples) ** 2)
-        q_finals = multi_target_blahut_arimoto(distortion, lamdas, None)
+        q_finals = multi_target_blahut_arimoto(distortion, lambdas, None)
         return q_finals
     
     def reset(self):
@@ -344,8 +364,8 @@ class multiTargetBLASTSAgent(TSAgent):
         self.TS_counter = 0
 
     def select_action(self):
-        if self.TS_counter > 5:
-            return self.select_action_TS()
+        # if self.TS_counter > self.TS_limit:
+            # return self.select_action_TS()
         if self.partial:
             return self.select_action_partial()
         else:
@@ -362,6 +382,7 @@ class multiTargetBLASTSAgent(TSAgent):
     def select_action_full(self):
         # projected remaining information
         q_end_projected = self.BLA(self.betas, inf_samples=self.inf_samples)
+        # q_end_a_star = self.BLA([self.inf_beta], inf_samples=self.inf_samples)
         self.rate = jnp.array([entropy(jnp.average(q_end_projected[i], axis=0)) - jnp.mean(entropy(q_end_projected[i], axis=1)) for i in range(len(self.betas))])
         
         # remove threshold complete targets
@@ -427,7 +448,7 @@ class multiTargetBLASTSAgent(TSAgent):
     # ignore for now
     def select_action_partial(self):
         subset = self.betas[self.lower_bound:self.upper_bound]
-        q_end_curr = self.BLA(subset)
+        q_end_curr = self.BLA(subset, inf_samples=self.inf_samples)
         # projected remaining information
         q_end_projected = self.BLA(subset, inf_samples=self.inf_samples)
         intermediate = [entropy(np.average(q_end_projected[i], axis=0)) - np.mean(entropy(q_end_projected[i], axis=1)) for i in range(len(self.betas))]
