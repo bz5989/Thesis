@@ -3,6 +3,7 @@ from model import model
 from plotter import plotting_model
 from beta_funcs import *
 import random
+# import wandb
 
 seed = 67
 random.seed(seed)
